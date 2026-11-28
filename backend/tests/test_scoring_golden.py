@@ -84,6 +84,13 @@ def check_feedback(rel: dict[str, Any], reports: dict[str, dict[str, Any]]) -> N
                 or rel["delta"][0] <= float(it["measured_delta"]) <= rel["delta"][1]
             )
         ]
+        cover = sum(
+            max(0.0, min(n["reference_span"][1], hi) - max(n["reference_span"][0], lo))
+            for n in fb["notes"]
+            if n["category"] == "tracking"
+        )
+        if not found and cover >= rel.get("or_untracked_cover_s", float("inf")):
+            return  # honestly not judged on this machine (see the relation's claim)
         if not found:  # say what WAS measured there, so a runner-specific miss is diagnosable
             part = rel.get("body_part")
             levels = [

@@ -140,3 +140,8 @@ Append new entries at the bottom. Format: date — decision — reason.
 - 2026-11-29 — Real wrong-limb fixtures made by a pixel splice (numpy on decoded frames, then the usual x264 encode):
   columns x ≥ 425/640 for 8.0–9.75 s taken from 8 s earlier (a 4.0–5.75 s splice lost body tracking on the CI runner) (the dancer's left arm held out), and the same flipped.
   Replaces the "no real wrong-limb fixture" gap noted on 2026-11-28.
+- 2026-11-29 — Angle/tilt differences within 0.5 s of an untracked span are ignored (tracking degrades just before it is
+  lost: on the CI runner a clean re-encode of the reference produced 4–6-frame 50–70° elbow runs there). The runner's
+  MediaPipe also loses the body on the unflipped wrong-arm splice (locally it is tracked); the golden claim for that
+  fixture accepts "left arm" OR "not judged" (≥ 1 s untracked in the window) and never a wrong-side correction, while the
+  flipped fixture (tracked on both machines) must name the learner's right arm. The browser check replays the flipped one.

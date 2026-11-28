@@ -340,3 +340,7 @@ results), Practice-weakest-section loop, history/latest/best/progress dashboard,
   4.58–5.75 s (only 2-frame arm runs either side). Moved the splice to 8.0–9.75 s (from 0–1.75 s), where the original is
   tracked in every frame (21/21 spliced frames valid locally, 20/21 flipped). Local golden + `feedback.cjs` → OK. The
   golden test now prints the overlay and untracked spans when an expected item is missing.
+- CI run 46195048403 (6b4518a) → red: on the runner the 8–9.75 s splice was untracked too, and real frames beside an
+  untracked span gave a 6-frame −73° elbow run. Fix: frames within 0.5 s of untracked spans are excluded from angle/tilt
+  runs (+ unit test); the unflipped fixture's claim accepts "left arm" or "not judged"; the browser check replays the
+  flipped fixture (tracked on CI in every run so far). Local: feedback math + golden → 21 passed; `feedback.cjs` → OK.

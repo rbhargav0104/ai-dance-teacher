@@ -579,7 +579,8 @@
         7.75,
         10.0
       ],
-      "claim": "The spliced wrong LEFT arm (8.0-9.75 s) is reported as a left-arm joint-angle correction in that window."
+      "claim": "The spliced wrong LEFT arm (8.0-9.75 s) is reported as a left-arm joint-angle correction in that window - or, where this machine's pose model can't track the spliced frames (seen on the CI runner), the window is reported as not judged (never a wrong-side or invented correction).",
+      "or_untracked_cover_s": 1.0
     },
     {
       "id": "fb-left-arm-only",

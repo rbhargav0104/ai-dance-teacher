@@ -39,10 +39,10 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
   held-still item; one late move located; late start → one global item; tempo direction ±20 %; untracked → grey + note;
   low confidence → no high/red/praise; suppressed/not_scored → no feedback; density cap keeps the most severe; spec
   fields + replay window; deterministic; run clustering; wording helpers (no precise-looking > 90° numbers).
-- *Browser* (`node scripts/e2e/feedback.cjs`, also in CI): uploads the wrong-arm fixture → Coach notes show the left-elbow
-  row → **Replay** plays the attempt 1 s around it and stops at the window end, reference follows the alignment
-  (10.75 vs 10.75 s) → **Pause on it** holds the compared frame (8.83 s);
-  mirrored upload → right arm + mirror note; iPhone 13 replay; no console errors, no overflow.
+- *Browser* (`node scripts/e2e/feedback.cjs`, also in CI): uploads the mirrored wrong-arm fixture → Coach notes show the
+  right-elbow row (+ mirror note) → **Replay** plays the attempt 1 s around it and stops at the window end, reference follows the alignment
+  (10.92 vs 10.92 s) → **Pause on it** holds the compared frame (8.92 s);
+  unflipped upload → left arm (or "not judged" where untrackable), never right; iPhone 13 replay; no console errors, no overflow.
 
 ### Outcome 7 exit gate — evidence ("scores are deterministic, bounded, evidence-linked, and suppressed/qualified when data quality is inadequate")
 - *Golden relationships on real footage* (`tests/test_scoring_golden.py`, 21 claims in `fixtures/fixture_manifest.json`
@@ -376,8 +376,9 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 - Feedback: thresholds (20°/35° angles, 12°/25° tilt, 0.2 s/0.3 s timing, 6 % pace) calibrated on 2 references (legs
   cropped, so no knee/hip notes have been seen on real footage) + variants; not rated by a human teacher. Tilt is judged
   in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice; splices at 4–5.75 s lost body tracking on the
-  CI runner (not locally), so it moved to 8–9.75 s, where the original is tracked in every frame. Short
-  angle runs right beside untracked spans now need ≥ 5 measured frames (a clean re-encode produced one on CI).
+  CI runner (not locally), so it moved to 8–9.75 s, where the original is tracked in every frame. On the CI
+  runner the unflipped splice is still untracked ("not judged"), the flipped one is named correctly. Angle/tilt
+  differences within 0.5 s of an untracked span are ignored (a clean re-encode produced false elbow runs there on CI).
 - Scoring: half-credit errors and gates calibrated on 2 references (both crop the legs) + their FFmpeg variants; no
   third reference, no real wrong-limb fixture, no human-rated attempts. Rhythm uses body-motion envelopes only (no
   audio) and is labelled experimental. A camera attempt whose recording doesn't line up with the section start can

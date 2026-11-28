@@ -74,7 +74,6 @@ class FeedbackConfig:
     # Clustering.
     min_run_s: float = 0.33
     min_run_frames: int = 3
-    near_untracked_min_frames: int = 5  # measured frames a run beside an untracked span needs
     merge_gap_s: float = 0.5
     smooth_frames: int = 3  # running median over ~0.25 s at 12 fps
     # Timing.
@@ -232,6 +231,13 @@ class _Builder:
         self.masked_spans: list[list[float]] = [
             [float(a), float(b)] for a, b in alignment.get("masked_spans") or []
         ]
+        # Frames within merge_gap_s of an untracked span: tracking degrades right before it is
+        # lost, so angle/tilt differences there are not trusted (a clean re-encode of the
+        # reference produced 4–6-frame 50–70° elbow runs there on the CI runner).
+        pad = cfg.merge_gap_s
+        self.edge = np.zeros(len(d), dtype=bool)
+        for a, b in self.masked_spans:
+            self.edge |= (d.ref_t >= a - pad) & (d.ref_t < b + pad)
 
     # --- helpers -------------------------------------------------------------------------
     def learner_time(self, ref_t: float) -> float:
@@ -342,7 +348,7 @@ class _Builder:
                 signed[~self.comp] = np.nan
                 sm = _running_median(signed, cfg.smooth_frames)
                 for sign in (1.0, -1.0):
-                    flags = np.isfinite(sm) & (sign * sm >= cfg.angle_min_deg)
+                    flags = np.isfinite(sm) & (sign * sm >= cfg.angle_min_deg) & ~self.edge
                     for i0, i1 in runs(
                         d.ref_t,
                         flags,
@@ -358,10 +364,6 @@ class _Builder:
                         if vals.size < cfg.min_run_frames:
                             continue
                         measured = int(np.isfinite(signed[i0 : i1 + 1]).sum())
-                        if self.near_masked(lo, hi) and measured < cfg.near_untracked_min_frames:
-                            # Tracking degrades right before it is lost: a short run touching an
-                            # untracked span is not trusted (seen on a clean re-encode on CI).
-                            continue
                         delta = float(np.median(vals))
                         ref_part, _ = _ANGLE_PART[name]
                         own_part = learner_side(ref_part, self.mirrored)
@@ -402,7 +404,7 @@ class _Builder:
         diff = self.lean_l - self.lean_r
         diff[~self.comp] = np.nan
         sm = _running_median(diff, cfg.smooth_frames)
-        flags = np.isfinite(sm) & (np.abs(sm) >= cfg.lean_min_deg)
+        flags = np.isfinite(sm) & (np.abs(sm) >= cfg.lean_min_deg) & ~self.edge
         for i0, i1 in runs(
             d.ref_t,
             flags,
@@ -414,11 +416,6 @@ class _Builder:
             if self.in_missing(lo, hi):
                 continue
             sel = slice(i0, i1 + 1)
-            if (
-                self.near_masked(lo, hi)
-                and int(np.isfinite(diff[sel]).sum()) < cfg.near_untracked_min_frames
-            ):
-                continue
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
                 lr = float(np.nanmedian(self.lean_r[sel]))

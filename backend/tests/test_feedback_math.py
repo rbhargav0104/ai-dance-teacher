@@ -272,3 +272,17 @@ def test_side_mapping_and_wording_helpers() -> None:
     big = _angle_message("left_elbow", -140, "left")
     assert "over 90°" in big and "140" not in big  # no precise-looking huge numbers
     assert not math.isnan(FeedbackConfig().angle_min_deg)
+
+
+def test_no_angle_correction_right_beside_an_untracked_span() -> None:
+    """Tracking degrades just before it is lost, so runs touching an untracked span are not
+    trusted (a clean re-encode produced 50–70° elbow runs there on the CI runner)."""
+    fb = fb_for(clip(pose=lower_left_arm, missing=(3.0, 5.0)))
+    notes = [n["reference_span"] for n in fb["notes"]]
+    assert notes
+    for it in corrections(fb):
+        if it["category"] in ("joint_angle", "posture"):
+            lo, hi = it["reference_span"]
+            for a, b in notes:
+                assert hi <= a - 0.5 + 1e-6 or lo >= b + 0.5 - 1e-6, (it["reference_span"], notes)
+    assert any(it["body_part"] == "left_arm" for it in corrections(fb))  # still told elsewhere
