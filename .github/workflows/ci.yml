@@ -110,6 +110,8 @@ jobs:
         run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/practice.cjs e2e-shots/practice
       - name: Choose-the-dancer browser check (real two-dancer video → picker → follow left, then right)
         run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/choose-dancer.cjs e2e-shots/choose-dancer
+      - name: Feedback browser check (real wrong-arm fixture → left-arm note → replay; mirror → right arm)
+        run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/feedback.cjs e2e-shots/feedback
       - name: Upload Teacher Mode screenshots
         if: always()
         uses: actions/upload-artifact@v4

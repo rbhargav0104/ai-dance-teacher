@@ -20,7 +20,7 @@ export const BODY_PART_LABEL: Record<string, string> = {
 };
 
 export const SCORE_WARNINGS: Record<string, string> = {
-  compared_mirrored: "You were compared as a mirror image of the dancer (sides are named as the dancer's).",
+  compared_mirrored: "You were compared as a mirror image of the dancer. Body parts in the score use the dancer's sides; coach notes use yours.",
   sides_ambiguous: "This passage looks alike mirrored or not, so sides were kept as recorded.",
   untracked_moments_skipped: "Moments where either body wasn't tracked were skipped, not counted as mistakes.",
   attempt_ended_early: "Your recording stopped before the reference passage ended.",

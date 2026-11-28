@@ -28,11 +28,13 @@ import {
   referenceTimeFor,
   reviewLength,
 } from "@/lib/practice";
+import { boneColor, hasFeedback, replayStop } from "@/lib/feedback";
 import { followingSummary } from "@/lib/subject";
-import type { Alignment, PosesResponse, PracticeSession } from "@/lib/types";
+import type { Alignment, FeedbackItem, PosesResponse, PracticeSession } from "@/lib/types";
 
 import { ProgressRing } from "./analysis-status";
-import { ScoreCard } from "./score-card";
+import { FeedbackPanel, OverlayLegend } from "./feedback-panel";
+import { ScoreCard, usePracticeReport } from "./score-card";
 import { AttemptChip } from "./practice-studio";
 import { SkeletonOverlay } from "./skeleton-overlay";
 import { SubjectPicker } from "./subject-picker";
@@ -308,6 +310,12 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
   const [alignment, setAlignment] = useState<Alignment | null>(null);
   const [alignNote, setAlignNote] = useState<string | null>(null);
   const [followPath, setFollowPath] = useState(true);
+  const [colours, setColours] = useState(true);
+  const [activeItem, setActiveItem] = useState<string | null>(null);
+  const stopAt = useRef<number | null>(null);
+  const report = usePracticeReport(attempt.id);
+  const feedback = report.kind === "ok" && hasFeedback(report.report.feedback) ? report.report.feedback : null;
+  const overlayFrames = feedback?.overlay ?? null;
   const target = attempt.target;
   const length = reviewLength(target, attempt.canonical_duration);
   const paired = alignment?.status === "aligned" ? alignment : null;
@@ -365,6 +373,17 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
         const want = refTime(lt);
         if (needsResync(want, r.currentTime)) r.currentTime = want;
         setT(lt);
+        if (stopAt.current != null && lt >= stopAt.current) {
+          // End of a feedback replay: hold both videos on the stop frame.
+          l.pause();
+          r.pause();
+          l.currentTime = stopAt.current;
+          r.currentTime = refTime(stopAt.current);
+          setT(stopAt.current);
+          stopAt.current = null;
+          setPlaying(false);
+          return;
+        }
         if (lt >= length - 0.02 || l.ended) {
           l.pause();
           r.pause();
@@ -404,6 +423,29 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
     refVideo.current?.pause();
     setPlaying(false);
   };
+  const toStage = () => {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    stage.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  };
+  const replay = async (item: FeedbackItem, freeze: boolean) => {
+    pause();
+    setActiveItem(item.id);
+    toStage();
+    // A note can be tapped before the videos have loaded: seeking then would be lost.
+    await Promise.all([whenSeekable(learnerVideo), whenSeekable(refVideo)]);
+    const stop = replayStop(item, freeze);
+    if (freeze && item.learner_time - item.replay.learner_start < 0.05) {
+      seek(stop);
+      return;
+    }
+    seek(item.replay.learner_start);
+    stopAt.current = Math.min(stop, length);
+    void play();
+  };
+  const colourBone = useCallback(
+    (a: number, b: number, at: number) => (overlayFrames ? boneColor(overlayFrames, at, a, b) : null),
+    [overlayFrames],
+  );
 
   const q = attempt.quality;
   const warnings = attempt.warnings.filter((w) => PRACTICE_WARNINGS[w]);
@@ -447,7 +489,13 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
                 data-testid="review-learner"
                 className="absolute inset-0 h-full w-full object-contain"
               />
-              {skeleton && learnerPoses && <SkeletonOverlay videoRef={learnerVideo} poses={learnerPoses} options={{ trails: false }} />}
+              {skeleton && learnerPoses && (
+                <SkeletonOverlay
+                  videoRef={learnerVideo}
+                  poses={learnerPoses}
+                  options={{ trails: false, boneColor: colours && overlayFrames ? colourBone : undefined }}
+                />
+              )}
             </>
           )}
         </Pane>
@@ -508,6 +556,7 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
             </button>
           ))}
           <Toggle on={skeleton} set={setSkeleton} label="Skeleton" />
+          {overlayFrames && <Toggle on={colours} set={setColours} label="Feedback colours" />}
           <Toggle on={mirror} set={setMirror} label="Mirror" />
           {paired && (
             <button
@@ -531,16 +580,28 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
           : `Both videos start at the beginning of ${target.segment_id ? "the section" : "the dance"} and play in step by the clock.`}
       </p>
 
+      {skeleton && colours && overlayFrames && (
+        <div className="mt-2" data-testid="overlay-legend-wrap">
+          <OverlayLegend />
+        </div>
+      )}
+
       <ScoreCard
-        attemptId={attempt.id}
-        onSeek={(lt) => {
+        load={report}
+        onSeek={async (lt) => {
           pause();
+          stopAt.current = null;
+          setActiveItem(null);
+          await Promise.all([whenSeekable(learnerVideo), whenSeekable(refVideo)]);
           seek(Math.max(0, lt - 1));
-          const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-          stage.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+          toStage();
           void play();
         }}
       />
+
+      {report.kind === "ok" && report.report.feedback && (
+        <FeedbackPanel feedback={report.report.feedback} activeId={activeItem} onReplay={(it, freeze) => void replay(it, freeze)} />
+      )}
 
       <AlignmentSummary attemptId={attempt.id} alignment={alignment} note={alignNote} />
 
@@ -565,6 +626,20 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
       </div>
     </div>
   );
+}
+
+/** Resolves once the video element exists and knows its duration (seeks before that are
+ * dropped by the browser), or after 10 s so a broken video never blocks the page. */
+function whenSeekable(ref: { current: HTMLVideoElement | null }): Promise<void> {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const poll = () => {
+      const v = ref.current;
+      if ((v && v.readyState >= 1) || Date.now() - started > 10000) resolve();
+      else window.setTimeout(poll, 50);
+    };
+    poll();
+  });
 }
 
 function AlignmentSummary({ attemptId, alignment, note }: { attemptId: string; alignment: Alignment | null; note: string | null }) {

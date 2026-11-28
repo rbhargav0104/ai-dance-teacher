@@ -300,3 +300,34 @@ overlay, replay links, positive observations, left/right correctness under mirro
 - CI run 46130717486 (234e7ed) on `build` → **green** (backend incl. real-footage golden scoring tests on the runner,
   frontend, smoke incl. Teacher Mode, Practice with the score card, Choose-the-dancer, LIMITED smoke). `main`
   fast-forwarded to 234e7ed. This run-log line is on `build` only; the next session ships it to `main` with its own green run.
+
+## Session 10 — 2026-11-29 01:43–03:10 IST (Outcome 8: actionable feedback)
+
+Start: repo already cloned with push access; `origin/main` = 234e7ed (Outcome 7), `origin/build` ff735c2 (run log, green).
+Outcome 7 gate re-checked by the golden scoring test (all 21 claims still hold).
+
+Delivered:
+- `backend/app/pose/feedback.py` (`feedback-1`): clustered, timestamped corrections (joint angle, posture, timing, pace,
+  missed move), measured positives, tracking notes, section summary, most-common correction, per-moment body-part
+  overlay; learner-own sides under mirroring. Integrated into `services/scoring.py` (report.feedback + `feedback_items`
+  rows; cache key `score-1+feedback-1|…`).
+- Real wrong-limb fixtures `girl_left_arm_out` / `girl_left_arm_out_mirrored` (pixel splice, script + manifest provenance;
+  existing fixtures regenerate byte-identical). 13 `feedback_relations` claims in the manifest, checked in
+  `tests/test_scoring_golden.py`; `tests/test_feedback_math.py` (19 tests).
+- Frontend: `FeedbackPanel` (Coach notes, Replay / Pause on it, section chips, mirror note, not-judged moments),
+  feedback-coloured learner skeleton + legend, `lib/feedback.ts` + tests; `usePracticeReport` shared by score card and
+  feedback; replay waits until the videos can seek (a tap before load used to be lost).
+- `scripts/e2e/feedback.cjs` + CI step.
+
+Commands and results:
+- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q` → clean;
+  272 passed.
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean; 110 passed.
+- Built web + API (READY): `node scripts/e2e/feedback.cjs` → FEEDBACK CHECK OK; `node scripts/e2e/practice.cjs` →
+  PRACTICE CHECK OK; `scripts/smoke.sh` → SMOKE OK.
+
+Found during the run: alignment offsets right beside untracked spans gave a false "1 s early" on the 60 %-size fixture
+(now excluded); the compared moment could land on an untracked frame (now the nearest measured pair).
+
+Next: Outcome 9 — complete report (strongest/weakest, most common correction, AI-coach summary from structured
+results), Practice-weakest-section loop, history/latest/best/progress dashboard, deletion/retention controls.

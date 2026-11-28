@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-28 ~16:00 IST (build session 9)_
+_Last updated: 2026-11-29 ~03:00 IST (build session 10)_
 
 ## Outcomes
 
@@ -15,12 +15,34 @@ _Last updated: 2026-11-28 ~16:00 IST (build session 9)_
 | 6 | Normalized alignment | **tested** | Exit gate met on real footage (evidence below). |
 | A2 | Choose the dancer (multi-person videos) | **tested** | Amendment exit gate met on real composited footage + Playwright desktop/mobile (evidence below). Scores follow automatically once Outcome 7 exists. |
 | 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. Gap: no third reference dance and no real wrong-limb fixture (synthetic tests cover wrong arm/elbow). |
-| 8 | Actionable feedback | planned | |
+| 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Thresholds calibrated on 2 references only. |
 | 9 | Report, repeat, dashboard | planned | |
 | 10 | Production identity + durable infra | planned | |
 | 11 | Stable deployment + full acceptance | planned | |
 
-States: planned → implemented → tested → deployed. Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Next: Outcome 8 actionable feedback.
+States: planned → implemented → tested → deployed. Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Next: Outcome 9 report, weakest-section loop, dashboard.
+
+### Outcome 8 exit gate — evidence ("known fixture errors generate the correct category/body part/time and can be replayed")
+- *New real wrong-limb fixtures* (`scripts/make_attempt_fixtures.py`, pixels only): `girl_left_arm_out` — 4.0–5.75 s the
+  frame right of the dancer's torso (her LEFT arm) is taken from 4 s earlier, where that arm is held out with a bent
+  elbow; `girl_left_arm_out_mirrored` — the same, flipped (a learner who copies as a mirror image).
+- *Golden claims on real footage* (`feedback_relations` in `fixtures/fixture_manifest.json`, 13 claims, evaluated in
+  `tests/test_scoring_golden.py` through the public report API): girl_good and boy_good → no corrections; wrong arm →
+  "Straighten your left elbow more — about 75° straighter" (joint_angle, left_arm, 4.08–4.58 s) and nothing else;
+  mirrored → the learner's own RIGHT arm, recorded as mirroring the dancer's left, never "left"; 4 s freeze → "You held
+  still here…" (missing_move) at 5.25–7.08 / 7.67–8.92 s with no angle/timing noise inside it; 0.4 s late (both refs) →
+  timing +0.42 s "behind"; 1.1× → pace "about 10% faster"; blocked view 5–8 s → no corrections there, a "couldn't see
+  you" note instead. Every item's replay window surrounds it; qualified reports never show "high"/red/praise; items are
+  stored as `feedback_items` rows.
+- *Pure rules* (`tests/test_feedback_math.py`, 19 tests): clean attempt → praise only; lower arm → one clustered "Lift your
+  left arm higher"; mirror-image learner → right arm; bent elbow → "Straighten"; 28° tilt → posture; freeze → one
+  held-still item; one late move located; late start → one global item; tempo direction ±20 %; untracked → grey + note;
+  low confidence → no high/red/praise; suppressed/not_scored → no feedback; density cap keeps the most severe; spec
+  fields + replay window; deterministic; run clustering; wording helpers (no precise-looking > 90° numbers).
+- *Browser* (`node scripts/e2e/feedback.cjs`, also in CI): uploads the wrong-arm fixture → Coach notes show the left-elbow
+  row → **Replay** plays the attempt 1 s around it and stops at the window end, reference follows the alignment
+  (4.75 vs 4.75 s) → **Pause on it** holds the compared frame (4.17 s) where the learner's left arm is drawn red;
+  mirrored upload → right arm + mirror note; iPhone 13 replay; no console errors, no overflow.
 
 ### Outcome 7 exit gate — evidence ("scores are deterministic, bounded, evidence-linked, and suppressed/qualified when data quality is inadequate")
 - *Golden relationships on real footage* (`tests/test_scoring_golden.py`, 21 claims in `fixtures/fixture_manifest.json`
@@ -158,6 +180,14 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 
 ## What exists today
 
+- **Feedback (Outcome 8)**: `feedback-1` (`app/pose/feedback.py`) inside the report (`report.feedback`) + `feedback_items`
+  rows: clustered, timestamped corrections (joint angle, posture/tilt, timing, pace, missed move) with measured delta,
+  severity, evidence, section and a replay window on both videos; up to 2 measured positives; "couldn't see you" notes for
+  untracked spans; per-section summary; most common correction; a per-moment body-part overlay (good / moderate / off /
+  unmeasured). Sides are named in the learner's own body terms (swapped when compared as a mirror image). Attempt page:
+  **Coach notes** (Replay / Pause on it, section chips, mirror note, not-judged moments) and the learner skeleton drawn in
+  feedback colours with a legend (toggle **Feedback colours**).
+
 - **Scoring (Outcome 7)**: `GET /api/practice-sessions/{id}/report` → versioned report (`score-1` on `align-1`): overall
   0–100 + pose / timing / sequence / joint angles / rhythm (experimental, gated), the weights actually used, coverage
   (reference + learner tracking, compared moments, visible joints, alignment confidence, warp, confidence), measured
@@ -243,6 +273,12 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 - **CI** (`.github/workflows/ci.yml`): backend ruff + mypy strict + pytest (incl. real model load) + pose smoke;
   frontend eslint + tsc + vitest + build; end-to-end boot smoke.
 
+## Verified claims — session 10 (2026-11-29 early)
+
+- Backend lint/format/mypy clean; full pytest — see RUN_LOG. Frontend lint/typecheck/build clean; vitest 110 passed.
+- Built web + API (READY): `feedback.cjs` → FEEDBACK CHECK OK; `practice.cjs` → PRACTICE CHECK OK; `smoke.sh` → SMOKE OK.
+  Coach-notes screenshots reviewed (desktop + iPhone 13).
+
 ## Verified claims — session 9 (2026-11-28 pm)
 
 - `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest` → see RUN_LOG.
@@ -317,7 +353,7 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 ## Known gaps / unverified
 
 - Practice: not yet tried with a human on a real laptop webcam or phone camera (Safari records MP4 — code path exists,
-  untested). Feedback items are Outcome 8. Upload goes through the Next proxy (buffers in memory, see below).
+  untested). Upload goes through the Next proxy (buffers in memory, see below).
 - Alignment: cost coefficients are calibrated on one reference clip (cropped at the hips) + its variants; smaller figures
   read as more different because the pose model measures them less precisely. A section attempt is expected to start with
   the section (the band is anchored at the recording's start). Re-check with more fixtures at Outcome 7.
@@ -337,6 +373,10 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
   the dancer faces the camera; labelled experimental. Boundary tuning is checked on 2 real clips + synthetic sequences.
 - While editing, chips whose boundaries moved show no thumbnail until saved (server regenerates them).
 
+- Feedback: thresholds (20°/35° angles, 12°/25° tilt, 0.2 s/0.3 s timing, 6 % pace) calibrated on 2 references (legs
+  cropped, so no knee/hip notes have been seen on real footage) + variants; not rated by a human teacher. Tilt is judged
+  in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice: MediaPipe loses the arm for ~1.4 s
+  after the splice edge, so that part is honestly "not judged".
 - Scoring: half-credit errors and gates calibrated on 2 references (both crop the legs) + their FFmpeg variants; no
   third reference, no real wrong-limb fixture, no human-rated attempts. Rhythm uses body-motion envelopes only (no
   audio) and is labelled experimental. A camera attempt whose recording doesn't line up with the section start can
@@ -376,6 +416,10 @@ The one-click Codespaces path lands on Dec 3. Until then:
      compared and how confident it is ("low confidence" or no number at all when tracking was poor); tap a
      "Moment to replay" to jump both videos there; "Timing & sides" lists measured facts (late/early, pace,
      mirrored, missed or untracked passages) and **See how moves were paired** opens the alignment view.
+     **Coach notes** below the score list what to fix, when ("Straighten your left elbow more — about 75° straighter"),
+     with **Replay** (plays that moment on both videos) and **Pause on it**; your skeleton is coloured green / yellow /
+     red / grey by how close each body part was. To see a known mistake, upload `fixtures/attempts/girl_left_arm_out.mp4`
+     (wrong left arm at 0:04) or `girl_left_arm_out_mirrored.mp4` (told about your right arm) as a full-dance attempt.
    - **Two dancers**: upload `fixtures/multi/duo_girl_left.mp4` from the repo → **Analyze Choreography** → "Who should we
      follow?" → tap either dancer → ~10 s later the avatar and sections follow only that person; **Follow someone else**
      switches. (Camera needs localhost or https; on a phone over

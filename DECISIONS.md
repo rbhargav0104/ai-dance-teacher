@@ -122,3 +122,21 @@ Append new entries at the bottom. Format: date — decision — reason.
 - 2026-11-28 — Scores are computed on first `GET /api/practice-sessions/{id}/report` and stored in `performance_scores`
   (one current row per attempt), reused while key = score version + alignment key + section boundaries matches; no
   migration needed (key kept in the report JSON). Without numpy a stale/missing score → 503, never estimated.
+- 2026-11-29 — Outcome 8 feedback `feedback-1` (`app/pose/feedback.py`) is computed from the same pairs as `score-1`
+  and stored inside the report (cache key now `score-1+feedback-1|…`) plus `feedback_items` rows (replaced on recompute).
+  A correction = a run (≥ 0.33 s, ≥ 3 frames, gaps ≤ 0.5 s merged, 3-frame running median) of a same-signed measured
+  difference: joint angle ≥ 20° (high ≥ 35°; the spec's 18° flags isolated noise on a re-encode of the reference), sideways
+  tilt ≥ 12° (high ≥ 25°), local timing ≥ 0.3 s for ≥ 0.75 s against the learner's own overall offset/pace, a whole-attempt
+  offset ≥ 0.2 s, pace ≥ 6 % off, and the alignment's missing spans ("held still" when the learner's motion energy < 0.3×
+  the reference's in ≥ 60 % of it). Missing spans (±0.5 s) subsume angle/timing runs; timing runs within 0.5 s of an
+  untracked span are dropped (the DTW path is unconstrained there — it produced a false "1 s early" on the 60 %-size
+  fixture). Cap: 6 corrections ranked by severity × size × √duration, 2 positives (only when status `scored`, section/3 s
+  window without corrections, pose value ≥ 92), 3 tracking notes. Qualified → no "high", no red, no praise. Wording is
+  approximate (nearest 5°; "over 90°" instead of a precise-looking huge number).
+- 2026-11-29 — Sides in feedback are the LEARNER's own: when the alignment chose "mirrored", reference-side parts are
+  swapped (`body_part` = learner's, `reference_body_part` = dancer's, `mirrored: true`). Score body parts stay in the
+  dancer's terms (warning text says so). Replay windows: attempt ±1 s around the item, reference = where the alignment
+  path puts those attempt times (matches what the player shows).
+- 2026-11-29 — Real wrong-limb fixtures made by a pixel splice (numpy on decoded frames, then the usual x264 encode):
+  columns x ≥ 425/640 for 4.0–5.75 s taken from 4 s earlier (the dancer's left arm held out), and the same flipped.
+  Replaces the "no real wrong-limb fixture" gap noted on 2026-11-28.

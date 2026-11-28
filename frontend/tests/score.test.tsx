@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ScoreCard, clockTenths } from "@/components/score-card";
+import { ScoreCard, clockTenths, usePracticeReport } from "@/components/score-card";
 import * as api from "@/lib/api";
 import { evidenceText, hasNumbers, qualifierText, scoreText, scoreTone, sectionExtremes, weightText } from "@/lib/score";
 import type { ScoreReport, SectionScore } from "@/lib/types";
@@ -101,11 +101,15 @@ describe("score helpers", () => {
   });
 });
 
+function Card({ onSeek }: { onSeek: (t: number) => void }) {
+  return <ScoreCard load={usePracticeReport("p")} onSeek={onSeek} />;
+}
+
 describe("ScoreCard", () => {
   it("renders the overall, components, coverage, sections and replay moments", async () => {
     vi.spyOn(api, "getPracticeReport").mockResolvedValue({ practice_id: "p", cached: true, report: report() });
     const onSeek = vi.fn();
-    render(<ScoreCard attemptId="p" onSeek={onSeek} />);
+    render(<Card onSeek={onSeek} />);
     await waitFor(() => expect(screen.getByTestId("score-overall")).toHaveTextContent("84/ 100"));
     expect(screen.getByTestId("score-rhythm")).toHaveTextContent("not counted");
     expect(screen.getByTestId("score-rhythm")).toHaveTextContent("—");
@@ -127,7 +131,7 @@ describe("ScoreCard", () => {
       message: "Too few moments could be compared to give a fair score.",
     });
     vi.spyOn(api, "getPracticeReport").mockResolvedValue({ practice_id: "p", cached: false, report: r });
-    render(<ScoreCard attemptId="p" onSeek={() => {}} />);
+    render(<Card onSeek={() => {}} />);
     await waitFor(() => expect(screen.getByTestId("score-withheld")).toHaveTextContent("Too few moments"));
     expect(screen.queryByTestId("score-overall")).toBeNull();
     expect(screen.queryByTestId("score-moments")).toBeNull();
@@ -140,7 +144,7 @@ describe("ScoreCard", () => {
 
   it("says scoring is off instead of estimating when the server can't score", async () => {
     vi.spyOn(api, "getPracticeReport").mockRejectedValue(new api.ApiError(503, "analysis_unavailable", "Scoring isn't available on this server."));
-    render(<ScoreCard attemptId="p" onSeek={() => {}} />);
+    render(<Card onSeek={() => {}} />);
     await waitFor(() => expect(screen.getByTestId("score-error")).toHaveTextContent("won't estimate"));
   });
 });

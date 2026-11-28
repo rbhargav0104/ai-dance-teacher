@@ -23,16 +23,11 @@ import type { ScoreReport } from "@/lib/types";
 const TONE_TEXT: Record<ScoreTone, string> = { lime: "text-lime", track: "text-track", amber: "text-amber", danger: "text-danger" };
 const TONE_BAR: Record<ScoreTone, string> = { lime: "bg-lime", track: "bg-track", amber: "bg-amber", danger: "bg-danger" };
 
-type Load = { kind: "pending" } | { kind: "ok"; report: ScoreReport } | { kind: "error"; message: string };
+export type ReportLoad = { kind: "pending" } | { kind: "ok"; report: ScoreReport } | { kind: "error"; message: string };
 
-/**
- * The versioned score of an attempt (Outcome 7). Numbers appear only when the backend scored
- * the attempt; suppressed / unscorable attempts show the measured reason instead. Moments link
- * back into the side-by-side player through `onSeek` (attempt seconds).
- */
-export function ScoreCard({ attemptId, onSeek }: { attemptId: string; onSeek: (learnerT: number) => void }) {
-  const [load, setLoad] = useState<Load>({ kind: "pending" });
-
+/** Loads the attempt's versioned report once (score + feedback share it). */
+export function usePracticeReport(attemptId: string): ReportLoad {
+  const [load, setLoad] = useState<ReportLoad>({ kind: "pending" });
   useEffect(() => {
     let cancelled = false;
     getPracticeReport(attemptId)
@@ -51,7 +46,15 @@ export function ScoreCard({ attemptId, onSeek }: { attemptId: string; onSeek: (l
       cancelled = true;
     };
   }, [attemptId]);
+  return load;
+}
 
+/**
+ * The versioned score of an attempt (Outcome 7). Numbers appear only when the backend scored
+ * the attempt; suppressed / unscorable attempts show the measured reason instead. Moments link
+ * back into the side-by-side player through `onSeek` (attempt seconds).
+ */
+export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learnerT: number) => void }) {
   if (load.kind === "pending") {
     return (
       <section className="mt-6 h-48 animate-pulse rounded-3xl border border-line bg-raised/50" aria-busy aria-label="Scoring your attempt" data-testid="score-loading" />

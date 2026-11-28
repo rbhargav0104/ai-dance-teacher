@@ -120,6 +120,65 @@ VARIANTS += [
     # The "different dance" for the boy reference is girl_good itself (no extra file).
 ]
 
+# A real wrong-limb error (Outcome 8): from 4.0 s to 5.75 s the part of the frame to the
+# right of the dancer's torso (x >= 425 of 640: her LEFT arm, she faces the camera) is
+# replaced by the same region 4 s earlier, where that arm is held out to the side with a
+# bent elbow. Everything else is the live performance, so only her left arm is wrong, and
+# only in that window. Pixels only: no landmarks are touched.
+VARIANTS += [
+    {
+        "id": "girl_left_arm_out",
+        "reference": GIRL,
+        "splice": {"x": 425, "start": 4.0, "end": 5.75, "from_offset": -4.0},
+        "vf": BASE,
+        "relationship": "4.0-5.75 s: the dancer's left arm is held out to the side (spliced from "
+        "0.0-1.75 s) while the reference's hangs by her side; the rest is the real "
+        "performance. Feedback should name the LEFT arm (her own side) around 4-5.75 s.",
+    },
+    {
+        "id": "girl_left_arm_out_mirrored",
+        "reference": GIRL,
+        "splice": {"x": 425, "start": 4.0, "end": 5.75, "from_offset": -4.0, "hflip": 1},
+        "vf": BASE,
+        "relationship": "girl_left_arm_out flipped horizontally (a learner who copies the dance as "
+        "a mirror image): compared as a mirror image, the wrong arm is the learner's own RIGHT "
+        "arm (it mirrors the dancer's left), so feedback must say 'right', not 'left'.",
+    },
+]
+
+
+def splice_region(src: Path, dest: Path, spec: dict[str, float]) -> str:
+    """Replace the columns x >= spec.x in [start, end) with the same columns from
+    `from_offset` seconds earlier/later, on the BASE-scaled frames (needs numpy)."""
+    import numpy as np
+
+    w, h, fps = 640, 360, 24
+    raw = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(src), "-vf", BASE,
+         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        check=True, capture_output=True,
+    ).stdout
+    frames = np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3).copy()
+    orig = frames.copy()
+    x = int(spec["x"])
+    shift = round(float(spec["from_offset"]) * fps)
+    for i in range(len(frames)):
+        if float(spec["start"]) <= i / fps < float(spec["end"]):
+            frames[i][:, x:] = orig[i + shift][:, x:]
+    if spec.get("hflip"):
+        frames = np.ascontiguousarray(frames[:, :, ::-1])
+    subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt",
+         "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *ENCODE, str(dest)],
+        input=frames.tobytes(), check=True,
+    )
+    return (
+        f"ffmpeg -i {src.name} -vf \"{BASE}\" -f rawvideo -pix_fmt rgb24 - | numpy: columns "
+        f"x>={x} for {spec['start']}-{spec['end']} s taken from {spec['from_offset']} s away | "
+        f"{'then flipped horizontally | ' if spec.get('hflip') else ''}"
+        f"ffmpeg -f rawvideo -pix_fmt rgb24 -s {w}x{h} -r {fps} -i -"
+    )
+
 
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
@@ -145,7 +204,9 @@ def build(variant: dict[str, object], refs: dict[str, dict[str, object]]) -> dic
     src_id = str(variant.get("source", variant["reference"]))
     src = FIX / str(refs[src_id]["file"])
     dest = OUT / f"{variant['id']}.mp4"
-    if variant["id"] == "girl_missing_middle":
+    if "splice" in variant:
+        transform = splice_region(src, dest, variant["splice"])  # type: ignore[arg-type]
+    elif variant["id"] == "girl_missing_middle":
         # [0-5 s] + 4 s hold of the 5 s frame + [9-14 s]
         fc = (
             f"[0:v]{BASE},split=2[a][b];"
@@ -157,8 +218,9 @@ def build(variant: dict[str, object], refs: dict[str, dict[str, object]]) -> dic
     else:
         args = ["-i", str(src), "-vf", str(variant["vf"])]
         transform = f"ffmpeg -i {src.name} -vf \"{variant['vf']}\""
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args, *ENCODE, str(dest)]
-    subprocess.run(cmd, check=True)
+    if "splice" not in variant:
+        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args, *ENCODE, str(dest)]
+        subprocess.run(cmd, check=True)
     meta = probe(dest)
     return {
         "id": variant["id"],

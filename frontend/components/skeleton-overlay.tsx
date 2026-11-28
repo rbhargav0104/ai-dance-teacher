@@ -13,6 +13,8 @@ export interface OverlayOptions {
   showIds?: boolean;
   trails?: boolean;
   highlight?: number | null;
+  /** Per-bone colour at video time t (feedback overlay); null keeps the default colour. */
+  boneColor?: (a: number, b: number, t: number) => string | null;
 }
 
 /**
@@ -108,9 +110,10 @@ export function SkeletonOverlay({
         const [x1, y1] = toScreen(rect, pa[0], pa[1]);
         const [x2, y2] = toScreen(rect, pb[0], pb[1]);
         const bridged = sa === "bridged" || sb === "bridged";
+        const judged = !bridged && opts.boneColor ? opts.boneColor(a, b, t) : null;
         ctx.setLineDash(bridged ? [4, 5] : []);
-        ctx.strokeStyle = bridged ? "rgba(193, 248, 106, 0.4)" : frame.valid ? LIME : "rgba(245, 184, 75, 0.85)";
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = judged ?? (bridged ? "rgba(193, 248, 106, 0.4)" : frame.valid ? LIME : "rgba(245, 184, 75, 0.85)");
+        ctx.lineWidth = judged ? 4.5 : 3;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);

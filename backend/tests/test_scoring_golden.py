@@ -31,6 +31,78 @@ def relations() -> list[dict[str, Any]]:
     return rel
 
 
+def feedback_relations() -> list[dict[str, Any]]:
+    rel: list[dict[str, Any]] = json.loads(MANIFEST.read_text())["feedback_relations"]
+    return rel
+
+
+CORRECTION = ("high", "medium", "low")
+
+
+def _overlaps(span: list[float], lo: float, hi: float) -> bool:
+    return min(span[1], hi) - max(span[0], lo) > 0
+
+
+def check_feedback(rel: dict[str, Any], reports: dict[str, dict[str, Any]]) -> None:
+    """Evaluate one manifest feedback relation (Outcome 8 exit gate)."""
+    fb = reports[f"{rel['reference']}:{rel['a']}"]["feedback"]
+    assert fb["status"] == "ready", (rel["id"], fb.get("reason"))
+    items = fb["items"]
+    corrections = [it for it in items if it["severity"] in CORRECTION]
+    lo, hi = rel.get("within", [-1e9, 1e9])
+    kind = rel["type"]
+    seen = [
+        (it["category"], it["body_part"], it["reference_span"], it["measured_delta"])
+        for it in corrections
+    ]
+    if kind == "no_corrections":
+        assert not corrections, (rel["id"], seen)
+    elif kind == "no_corrections_except":
+        bad = [
+            it
+            for it in corrections
+            if _overlaps(it["reference_span"], lo, hi)
+            and it["category"] not in rel.get("allowed_categories", [])
+            and (it["body_part"] not in rel.get("allowed_parts", []) or it["body_part"] is None)
+        ]
+        assert not bad, (rel["id"], seen)
+    elif kind == "item":
+        found = [
+            it
+            for it in corrections
+            if it["category"] == rel["category"]
+            and ("body_part" not in rel or it["body_part"] == rel["body_part"])
+            and (
+                "reference_body_part" not in rel
+                or it["reference_body_part"] == rel["reference_body_part"]
+            )
+            and ("mirrored" not in rel or it["mirrored"] is rel["mirrored"])
+            and ("kind" not in rel or it["evidence"].get("kind") == rel["kind"])
+            and _overlaps(it["reference_span"], lo, hi)
+            and (
+                "delta" not in rel
+                or rel["delta"][0] <= float(it["measured_delta"]) <= rel["delta"][1]
+            )
+        ]
+        assert found, (rel["id"], seen)
+        it = found[0]
+        # Replayable: the replay interval surrounds the moment on both videos.
+        rp = it["replay"]
+        assert rp["learner_start"] <= it["learner_span"][0] <= it["learner_span"][1]
+        assert it["learner_span"][1] <= rp["learner_end"]
+        assert rp["reference_start"] <= it["reference_span"][0] <= rp["reference_end"]
+        assert it["message"] and it["id"]
+    elif kind == "note":
+        cover = sum(
+            max(0.0, min(n["reference_span"][1], hi) - max(n["reference_span"][0], lo))
+            for n in fb["notes"]
+            if n["category"] == "tracking"
+        )
+        assert cover >= rel["min_cover_s"], (rel["id"], [n["reference_span"] for n in fb["notes"]])
+    else:  # pragma: no cover - manifest typo
+        raise AssertionError(f"unknown feedback relation type {kind}")
+
+
 def metric(report: dict[str, Any], name: str) -> float:
     if name == "overall":
         v = report["overall"]
@@ -81,8 +153,9 @@ def test_golden_scoring_relationships_on_real_footage(
     auth: dict[str, str],  # noqa: F811
 ) -> None:
     rels = relations()
+    fb_rels = feedback_relations()
     wanted: dict[str, set[str]] = {}
-    for rel in rels:
+    for rel in [*rels, *fb_rels]:
         names = {rel["a"], *rel.get("others", []), *([rel["b"]] if "b" in rel else [])}
         wanted.setdefault(rel["reference"], set()).update(names)
     sessions: dict[str, str] = {}
@@ -139,7 +212,41 @@ def test_golden_scoring_relationships_on_real_footage(
             check(rel, reports)
         except AssertionError as exc:
             failures.append(f"{rel['id']}: {rel['claim']} -> {exc}")
+    for rel in fb_rels:
+        try:
+            check_feedback(rel, reports)
+        except AssertionError as exc:
+            failures.append(f"{rel['id']}: {rel['claim']} -> {exc}")
     assert not failures, "\n".join(failures)
+
+    # Feedback on every scored report: versioned, ids unique, items inside the window, the
+    # overlay present, and stored as feedback_items rows (spec 10).
+    from app.db.session import get_sessionmaker
+    from app.models import FeedbackItem
+
+    db = get_sessionmaker()()
+    try:
+        for key, r in reports.items():
+            fb = r["feedback"]
+            assert fb["version"] == "feedback-1", key
+            if r["status"] not in ("scored", "qualified"):
+                assert fb["status"] == "unavailable" and not fb["items"], key
+                continue
+            ids = [it["id"] for it in fb["items"] + fb["notes"]]
+            assert len(ids) == len(set(ids)), key
+            assert fb["overlay"], key
+            for it in fb["items"]:
+                assert r["window"]["start"] - 1e-6 <= it["reference_time"], key
+                assert it["reference_time"] <= r["window"]["end"] + 1e-6, key
+                if r["status"] == "qualified":
+                    assert it["severity"] != "high" and it["category"] != "positive", key
+            if r["status"] == "qualified":
+                levels = {v for f in fb["overlay"] for v in f["parts"].values()}
+                assert "off" not in levels, key  # no red when confidence is low
+            rows = db.query(FeedbackItem).filter_by(practice_session_id=sessions[key]).all()
+            assert sorted(row.evidence["item_id"] for row in rows) == sorted(ids), key
+    finally:
+        db.close()
 
     # A second request is served from the stored row (determinism of the maths itself is
     # covered in test_scoring_math.py).

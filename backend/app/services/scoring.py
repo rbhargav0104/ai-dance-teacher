@@ -1,5 +1,6 @@
-"""Attempt scoring (Outcome 7): alignment (cached) → pure versioned scoring
-(app.pose.scoring) → stored `performance_scores` row.
+"""Attempt scoring (Outcome 7) + feedback (Outcome 8): alignment (cached) → pure versioned
+scoring (app.pose.scoring) → pure feedback (app.pose.feedback) → stored `performance_scores`
+row (report with `feedback` inside) and `feedback_items` rows.
 
 The stored row is reused only while its key matches: scoring version, the alignment key (both
 analyses, the window, the declared mirror) and — for full-dance attempts — the section
@@ -16,13 +17,15 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.errors import ApiError
-from app.models import DanceSegment, PerformanceScore, PracticeSession
+from app.models import DanceSegment, FeedbackItem, PerformanceScore, PracticeSession
 from app.services.alignment import get_alignment, load_sequences, reference_window, require_ready
 
 log = logging.getLogger("app.scoring")
 
-# Mirrors app.pose.scoring.SCORE_VERSION without importing numpy.
+# Mirror app.pose.scoring.SCORE_VERSION / app.pose.feedback.FEEDBACK_VERSION without
+# importing numpy (checked by tests).
 SCORE_VERSION = "score-1"
+FEEDBACK_VERSION = "feedback-1"
 
 
 def _sections(db: Session, practice: PracticeSession) -> list[dict[str, Any]]:
@@ -42,7 +45,7 @@ def _sections(db: Session, practice: PracticeSession) -> list[dict[str, Any]]:
 
 def score_key(practice: PracticeSession, sections: list[dict[str, Any]]) -> str:
     secs = ",".join(f"{s['id']}:{s['start']:.3f}-{s['end']:.3f}" for s in sections)
-    return f"{SCORE_VERSION}|{practice.alignment_key}|sec:{secs}"
+    return f"{SCORE_VERSION}+{FEEDBACK_VERSION}|{practice.alignment_key}|sec:{secs}"
 
 
 def stored_score(db: Session, practice: PracticeSession) -> PerformanceScore | None:
@@ -79,6 +82,7 @@ def get_report(db: Session, practice: PracticeSession) -> tuple[dict[str, Any], 
     if row is not None and (row.report or {}).get("key") == key:
         return row.report, True
     try:
+        from app.pose.feedback import feedback
         from app.pose.scoring import score
     except ImportError as exc:  # vision extra (numpy) not installed
         raise ApiError(
@@ -94,6 +98,7 @@ def get_report(db: Session, practice: PracticeSession) -> tuple[dict[str, Any], 
     ]
     try:
         report = score(ref_seq, att_seq, alignment, sections=win_sections)
+        fb = feedback(ref_seq, att_seq, alignment, report, sections=win_sections)
     except ValueError as exc:  # alignment no longer matches the stored frames
         log.warning("score_alignment_mismatch", extra={"practice_id": practice.id})
         raise ApiError(
@@ -103,10 +108,35 @@ def get_report(db: Session, practice: PracticeSession) -> tuple[dict[str, Any], 
     for s in report.get("sections", []):
         s["start"] = round(s["start"] + lo, 3)
         s["end"] = round(s["end"] + lo, 3)
+    _to_video_time(fb, lo)
+    report["feedback"] = fb
     report["key"] = key
     report["window"] = {"start": round(lo, 3), "end": round(hi, 3), "segment_id": seg_id}
     cov = report.get("coverage") or {}
     db.execute(delete(PerformanceScore).where(PerformanceScore.practice_session_id == practice.id))
+    db.execute(delete(FeedbackItem).where(FeedbackItem.practice_session_id == practice.id))
+    for it in fb.get("items", []) + fb.get("notes", []):
+        db.add(
+            FeedbackItem(
+                practice_session_id=practice.id,
+                segment_id=it.get("section_id") or seg_id,
+                reference_time=float(it["reference_time"]),
+                practice_time=float(it["learner_time"]),
+                category=it["category"],
+                body_part=it.get("body_part"),
+                severity=it["severity"],
+                measured_delta=it.get("measured_delta"),
+                message=it["message"],
+                evidence={
+                    "item_id": it["id"],
+                    "version": fb["version"],
+                    "reference_body_part": it.get("reference_body_part"),
+                    "mirrored": it.get("mirrored"),
+                    "replay": it.get("replay"),
+                    **(it.get("evidence") or {}),
+                },
+            )
+        )
     db.add(
         PerformanceScore(
             practice_session_id=practice.id,
@@ -126,6 +156,26 @@ def get_report(db: Session, practice: PracticeSession) -> tuple[dict[str, Any], 
             "practice_id": practice.id,
             "status": report.get("status"),
             "version": report.get("version"),
+            "feedback_items": len(fb.get("items", [])),
         },
     )
     return report, False
+
+
+def _to_video_time(fb: dict[str, Any], lo: float) -> None:
+    """Feedback reference times: window seconds → the reference video's own timeline."""
+
+    def sh(v: Any) -> Any:
+        return round(float(v) + lo, 3) if isinstance(v, int | float) else v
+
+    for it in fb.get("items", []) + fb.get("notes", []):
+        it["reference_time"] = sh(it["reference_time"])
+        it["reference_span"] = [sh(v) for v in it["reference_span"]]
+        rp = it.get("replay") or {}
+        for k in ("reference_start", "reference_end"):
+            if k in rp:
+                rp[k] = sh(rp[k])
+    for s in fb.get("sections", []):
+        s["start"], s["end"] = sh(s["start"]), sh(s["end"])
+    for f in fb.get("overlay", []):
+        f["ref_t"] = sh(f["ref_t"])

@@ -228,6 +228,38 @@
       "expected_relationship": "the boy performance starting 0.4 s late: pose similar to boy_good, timing component clearly lower.",
       "license": "Mixkit Free License",
       "generated_by": "scripts/make_attempt_fixtures.py"
+    },
+    {
+      "id": "girl_left_arm_out",
+      "file": "attempts/girl_left_arm_out.mp4",
+      "reference": "mixkit_girl_earphones_28306",
+      "derived_from": "mixkit_girl_earphones_28306",
+      "sha256": "a0a114d8b276d10ae542d82325abe89679451c19e4f0fca02e592c576cf91830",
+      "bytes": 383418,
+      "width": 640,
+      "height": 360,
+      "duration": 14.0,
+      "fps": 24,
+      "transform": "ffmpeg -i mixkit_girl_earphones_28306.mp4 -vf \"scale=640:360,fps=24\" -f rawvideo -pix_fmt rgb24 - | numpy: columns x>=425 for 4.0-5.75 s taken from -4.0 s away | ffmpeg -f rawvideo -pix_fmt rgb24 -s 640x360 -r 24 -i - -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 girl_left_arm_out.mp4",
+      "expected_relationship": "4.0-5.75 s: the dancer's left arm is held out to the side (spliced from 0.0-1.75 s) while the reference's hangs by her side; the rest is the real performance. Feedback should name the LEFT arm (her own side) around 4-5.75 s.",
+      "license": "Mixkit Free License",
+      "generated_by": "scripts/make_attempt_fixtures.py"
+    },
+    {
+      "id": "girl_left_arm_out_mirrored",
+      "file": "attempts/girl_left_arm_out_mirrored.mp4",
+      "reference": "mixkit_girl_earphones_28306",
+      "derived_from": "mixkit_girl_earphones_28306",
+      "sha256": "587a88c117c0f047ace40092c20f676b2b596efa800d68e3c95d9d4107dbb939",
+      "bytes": 384673,
+      "width": 640,
+      "height": 360,
+      "duration": 14.0,
+      "fps": 24,
+      "transform": "ffmpeg -i mixkit_girl_earphones_28306.mp4 -vf \"scale=640:360,fps=24\" -f rawvideo -pix_fmt rgb24 - | numpy: columns x>=425 for 4.0-5.75 s taken from -4.0 s away | then flipped horizontally | ffmpeg -f rawvideo -pix_fmt rgb24 -s 640x360 -r 24 -i - -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 girl_left_arm_out_mirrored.mp4",
+      "expected_relationship": "girl_left_arm_out flipped horizontally (a learner who copies the dance as a mirror image): compared as a mirror image, the wrong arm is the learner's own RIGHT arm (it mirrors the dancer's left), so feedback must say 'right', not 'left'.",
+      "license": "Mixkit Free License",
+      "generated_by": "scripts/make_attempt_fixtures.py"
     }
   ],
   "multi_person": [
@@ -517,6 +549,167 @@
       "b": "boy_late_0_4s",
       "margin": 30,
       "claim": "Second reference: a different dance scores at least 30 below the late attempt."
+    }
+  ],
+  "feedback_relations": [
+    {
+      "id": "fb-good-clean",
+      "reference": "girl",
+      "type": "no_corrections",
+      "a": "girl_good",
+      "claim": "The re-encoded reference performance gets no corrections (positives and tracking notes only)."
+    },
+    {
+      "id": "fb-boy-good-clean",
+      "reference": "boy",
+      "type": "no_corrections",
+      "a": "boy_good",
+      "claim": "Same for the second reference."
+    },
+    {
+      "id": "fb-left-arm",
+      "reference": "girl",
+      "type": "item",
+      "a": "girl_left_arm_out",
+      "category": "joint_angle",
+      "body_part": "left_arm",
+      "reference_body_part": "left_arm",
+      "mirrored": false,
+      "within": [
+        3.75,
+        6.0
+      ],
+      "claim": "The spliced wrong LEFT arm (4.0-5.75 s) is reported as a left-arm joint-angle correction in that window."
+    },
+    {
+      "id": "fb-left-arm-only",
+      "reference": "girl",
+      "type": "no_corrections_except",
+      "a": "girl_left_arm_out",
+      "allowed_parts": [
+        "left_arm"
+      ],
+      "within": [
+        0,
+        14
+      ],
+      "claim": "... and nothing else in the attempt is corrected (the rest is the real performance)."
+    },
+    {
+      "id": "fb-mirror-right-arm",
+      "reference": "girl",
+      "type": "item",
+      "a": "girl_left_arm_out_mirrored",
+      "category": "joint_angle",
+      "body_part": "right_arm",
+      "reference_body_part": "left_arm",
+      "mirrored": true,
+      "within": [
+        3.75,
+        6.0
+      ],
+      "claim": "Flipped (a mirror-image learner): the same mistake is named on the learner's own RIGHT arm, recorded as mirroring the dancer's left."
+    },
+    {
+      "id": "fb-mirror-no-left",
+      "reference": "girl",
+      "type": "no_corrections_except",
+      "a": "girl_left_arm_out_mirrored",
+      "allowed_parts": [
+        "right_arm"
+      ],
+      "within": [
+        0,
+        14
+      ],
+      "claim": "... and never on the learner's left arm."
+    },
+    {
+      "id": "fb-freeze",
+      "reference": "girl",
+      "type": "item",
+      "a": "girl_missing_middle",
+      "category": "missing_move",
+      "kind": "held_still",
+      "within": [
+        5.0,
+        9.2
+      ],
+      "claim": "The 4 s freeze (5-9 s) is reported as 'held still' in that window."
+    },
+    {
+      "id": "fb-freeze-one-item",
+      "reference": "girl",
+      "type": "no_corrections_except",
+      "a": "girl_missing_middle",
+      "allowed_categories": [
+        "missing_move"
+      ],
+      "within": [
+        4.5,
+        9.5
+      ],
+      "claim": "... and the freeze is not repeated as angle/timing corrections inside it."
+    },
+    {
+      "id": "fb-late",
+      "reference": "girl",
+      "type": "item",
+      "a": "girl_late_0_4s",
+      "category": "timing",
+      "delta": [
+        0.3,
+        0.55
+      ],
+      "claim": "Starting 0.4 s late is reported as a timing correction of about +0.4 s (late)."
+    },
+    {
+      "id": "fb-boy-late",
+      "reference": "boy",
+      "type": "item",
+      "a": "boy_late_0_4s",
+      "category": "timing",
+      "delta": [
+        0.3,
+        0.55
+      ],
+      "claim": "Same on the second reference."
+    },
+    {
+      "id": "fb-fast",
+      "reference": "girl",
+      "type": "item",
+      "a": "girl_speed_1_1x",
+      "category": "tempo",
+      "delta": [
+        -0.15,
+        -0.05
+      ],
+      "claim": "Dancing at 1.1x is reported as tempo 'faster' (pace ratio about 0.91)."
+    },
+    {
+      "id": "fb-occluded",
+      "reference": "girl",
+      "type": "no_corrections_except",
+      "a": "girl_occluded",
+      "allowed_categories": [],
+      "within": [
+        5.0,
+        8.0
+      ],
+      "claim": "The blocked view (5-8 s) produces no corrections there ..."
+    },
+    {
+      "id": "fb-occluded-note",
+      "reference": "girl",
+      "type": "note",
+      "a": "girl_occluded",
+      "within": [
+        5.0,
+        8.0
+      ],
+      "min_cover_s": 2.5,
+      "claim": "... but a 'couldn't see you' note covering it."
     }
   ]
 }

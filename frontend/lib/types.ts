@@ -486,10 +486,77 @@ export interface ScoreReport {
   moments?: { worst: ScoreMoment[]; best: ScoreMoment | null };
   sections?: SectionScore[];
   window?: { start: number; end: number; segment_id: string | null };
+  feedback?: Feedback;
 }
 
 export interface ScoreReportResponse {
   practice_id: string;
   cached: boolean;
   report: ScoreReport;
+}
+
+// --- Outcome 8: timestamped feedback (backend app/pose/feedback.py, "feedback-1") ---------
+
+export type FeedbackSeverity = "high" | "medium" | "low" | "positive" | "info";
+export type FeedbackCategory = "joint_angle" | "posture" | "timing" | "tempo" | "missing_move" | "positive" | "tracking";
+export type OverlayLevel = "good" | "moderate" | "off" | null;
+
+export interface FeedbackItem {
+  id: string;
+  category: FeedbackCategory | string;
+  /** The learner's OWN body part (already swapped when compared as a mirror image). */
+  body_part: string | null;
+  /** The dancer's body part it was compared with. */
+  reference_body_part: string | null;
+  mirrored: boolean;
+  severity: FeedbackSeverity | string;
+  message: string;
+  measured_delta: number | null;
+  unit: string | null;
+  /** Reference-video seconds. */
+  reference_time: number;
+  /** Attempt seconds. */
+  learner_time: number;
+  reference_span: [number, number];
+  learner_span: [number, number];
+  replay: { learner_start: number; learner_end: number; reference_start: number; reference_end: number };
+  section_id: string | null;
+  section_title: string | null;
+  evidence: Record<string, unknown>;
+}
+
+export interface FeedbackSection {
+  id: string | null;
+  title: string | null;
+  start: number;
+  end: number;
+  corrections: number;
+  positives: number;
+  top_item_id: string | null;
+  score: number | null;
+}
+
+export interface OverlayFrame {
+  ref_t: number;
+  learner_t: number;
+  parts: Record<string, OverlayLevel>;
+}
+
+export interface Feedback {
+  version: string;
+  status: "ready" | "unavailable" | string;
+  reason?: string | null;
+  message?: string | null;
+  confident?: boolean;
+  mirrored?: boolean;
+  items: FeedbackItem[];
+  notes: FeedbackItem[];
+  sections: FeedbackSection[];
+  overlay: OverlayFrame[];
+  summary: {
+    corrections: number;
+    positives: number;
+    most_common: { category: string; body_part: string | null; count: number; item_id: string } | null;
+    dropped_for_density?: number;
+  };
 }
