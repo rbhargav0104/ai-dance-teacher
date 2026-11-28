@@ -344,3 +344,6 @@ results), Practice-weakest-section loop, history/latest/best/progress dashboard,
   untracked span gave a 6-frame −73° elbow run. Fix: frames within 0.5 s of untracked spans are excluded from angle/tilt
   runs (+ unit test); the unflipped fixture's claim accepts "left arm" or "not judged"; the browser check replays the
   flipped fixture (tracked on CI in every run so far). Local: feedback math + golden → 21 passed; `feedback.cjs` → OK.
+- CI run 46196519422 (e1c4ac7) on `build` → **green** (backend incl. golden feedback claims on the runner, frontend,
+  smoke incl. the new Feedback browser check, LIMITED smoke). `main` fast-forwarded to e1c4ac7. This run-log line is on
+  `build` only; the next session ships it to `main` with its own green run.
