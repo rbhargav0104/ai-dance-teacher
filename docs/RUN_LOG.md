@@ -336,3 +336,7 @@ results), Practice-weakest-section loop, history/latest/best/progress dashboard,
   Fix: splice at x = 410 (arm + body tracked in all 21 spliced frames, both orientations) and runs touching an untracked
   span need ≥ 5 measured frames. Re-ran `pytest tests/test_feedback_math.py tests/test_scoring_golden.py` → 20 passed;
   `feedback.cjs` → OK. `main` untouched until `build` is green.
+- CI run 46192089984 (727f5b1) → red again: girl_good clean now, but on the runner the 4–5.75 s splice was untracked
+  4.58–5.75 s (only 2-frame arm runs either side). Moved the splice to 8.0–9.75 s (from 0–1.75 s), where the original is
+  tracked in every frame (21/21 spliced frames valid locally, 20/21 flipped). Local golden + `feedback.cjs` → OK. The
+  golden test now prints the overlay and untracked spans when an expected item is missing.

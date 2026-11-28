@@ -120,25 +120,25 @@ VARIANTS += [
     # The "different dance" for the boy reference is girl_good itself (no extra file).
 ]
 
-# A real wrong-limb error (Outcome 8): from 4.0 s to 5.75 s the part of the frame to the
-# right of the dancer's torso (x >= 410 of 640: her LEFT arm, she faces the camera) is
-# replaced by the same region 4 s earlier, where that arm is held out to the side with a
+# A real wrong-limb error (Outcome 8): from 8.0 s to 9.75 s the part of the frame to the
+# right of the dancer's torso (x >= 425 of 640: her LEFT arm, she faces the camera) is
+# replaced by the same region 8 s earlier, where that arm is held out to the side with a
 # bent elbow. Everything else is the live performance, so only her left arm is wrong, and
 # only in that window. Pixels only: no landmarks are touched.
 VARIANTS += [
     {
         "id": "girl_left_arm_out",
         "reference": GIRL,
-        "splice": {"x": 410, "start": 4.0, "end": 5.75, "from_offset": -4.0},
+        "splice": {"x": 425, "start": 8.0, "end": 9.75, "from_offset": -8.0},
         "vf": BASE,
-        "relationship": "4.0-5.75 s: the dancer's left arm is held out to the side (spliced from "
+        "relationship": "8.0-9.75 s: the dancer's left arm is held out to the side (spliced from "
         "0.0-1.75 s) while the reference's hangs by her side; the rest is the real "
-        "performance. Feedback should name the LEFT arm (her own side) around 4-5.75 s.",
+        "performance. Feedback should name the LEFT arm (her own side) around 8-9.75 s.",
     },
     {
         "id": "girl_left_arm_out_mirrored",
         "reference": GIRL,
-        "splice": {"x": 410, "start": 4.0, "end": 5.75, "from_offset": -4.0, "hflip": 1},
+        "splice": {"x": 425, "start": 8.0, "end": 9.75, "from_offset": -8.0, "hflip": 1},
         "vf": BASE,
         "relationship": "girl_left_arm_out flipped horizontally (a learner who copies the dance as "
         "a mirror image): compared as a mirror image, the wrong arm is the learner's own RIGHT "

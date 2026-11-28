@@ -138,5 +138,5 @@ Append new entries at the bottom. Format: date — decision — reason.
   dancer's terms (warning text says so). Replay windows: attempt ±1 s around the item, reference = where the alignment
   path puts those attempt times (matches what the player shows).
 - 2026-11-29 — Real wrong-limb fixtures made by a pixel splice (numpy on decoded frames, then the usual x264 encode):
-  columns x ≥ 410/640 (425 split the torso and lost tracking for 1.4 s) for 4.0–5.75 s taken from 4 s earlier (the dancer's left arm held out), and the same flipped.
+  columns x ≥ 425/640 for 8.0–9.75 s taken from 8 s earlier (a 4.0–5.75 s splice lost body tracking on the CI runner) (the dancer's left arm held out), and the same flipped.
   Replaces the "no real wrong-limb fixture" gap noted on 2026-11-28.

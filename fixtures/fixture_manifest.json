@@ -234,14 +234,14 @@
       "file": "attempts/girl_left_arm_out.mp4",
       "reference": "mixkit_girl_earphones_28306",
       "derived_from": "mixkit_girl_earphones_28306",
-      "sha256": "aded6842b51cfbdb3bc719632f502672792e0e46a294679dead828bcae2c1756",
-      "bytes": 382584,
+      "sha256": "24d95889f13c77736f50da0468cd77710c42db62406aa1c7896b14ac5c16a3fe",
+      "bytes": 381286,
       "width": 640,
       "height": 360,
       "duration": 14.0,
       "fps": 24,
-      "transform": "ffmpeg -i mixkit_girl_earphones_28306.mp4 -vf \"scale=640:360,fps=24\" -f rawvideo -pix_fmt rgb24 - | numpy: columns x>=410 for 4.0-5.75 s taken from -4.0 s away | ffmpeg -f rawvideo -pix_fmt rgb24 -s 640x360 -r 24 -i - -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 girl_left_arm_out.mp4",
-      "expected_relationship": "4.0-5.75 s: the dancer's left arm is held out to the side (spliced from 0.0-1.75 s) while the reference's hangs by her side; the rest is the real performance. Feedback should name the LEFT arm (her own side) around 4-5.75 s.",
+      "transform": "ffmpeg -i mixkit_girl_earphones_28306.mp4 -vf \"scale=640:360,fps=24\" -f rawvideo -pix_fmt rgb24 - | numpy: columns x>=425 for 8.0-9.75 s taken from -8.0 s away | ffmpeg -f rawvideo -pix_fmt rgb24 -s 640x360 -r 24 -i - -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 girl_left_arm_out.mp4",
+      "expected_relationship": "8.0-9.75 s: the dancer's left arm is held out to the side (spliced from 0.0-1.75 s) while the reference's hangs by her side; the rest is the real performance. Feedback should name the LEFT arm (her own side) around 8-9.75 s.",
       "license": "Mixkit Free License",
       "generated_by": "scripts/make_attempt_fixtures.py"
     },
@@ -250,13 +250,13 @@
       "file": "attempts/girl_left_arm_out_mirrored.mp4",
       "reference": "mixkit_girl_earphones_28306",
       "derived_from": "mixkit_girl_earphones_28306",
-      "sha256": "40c84c16caf93e55ad1ef0f2647809cc1a9f65b0b75e2155e8800729c670af4a",
-      "bytes": 382658,
+      "sha256": "65c560804f140443b2776f49eb34094e80fb916c9ca554f7af985a9a12dfff03",
+      "bytes": 382547,
       "width": 640,
       "height": 360,
       "duration": 14.0,
       "fps": 24,
-      "transform": "ffmpeg -i mixkit_girl_earphones_28306.mp4 -vf \"scale=640:360,fps=24\" -f rawvideo -pix_fmt rgb24 - | numpy: columns x>=410 for 4.0-5.75 s taken from -4.0 s away | then flipped horizontally | ffmpeg -f rawvideo -pix_fmt rgb24 -s 640x360 -r 24 -i - -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 girl_left_arm_out_mirrored.mp4",
+      "transform": "ffmpeg -i mixkit_girl_earphones_28306.mp4 -vf \"scale=640:360,fps=24\" -f rawvideo -pix_fmt rgb24 - | numpy: columns x>=425 for 8.0-9.75 s taken from -8.0 s away | then flipped horizontally | ffmpeg -f rawvideo -pix_fmt rgb24 -s 640x360 -r 24 -i - -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 girl_left_arm_out_mirrored.mp4",
       "expected_relationship": "girl_left_arm_out flipped horizontally (a learner who copies the dance as a mirror image): compared as a mirror image, the wrong arm is the learner's own RIGHT arm (it mirrors the dancer's left), so feedback must say 'right', not 'left'.",
       "license": "Mixkit Free License",
       "generated_by": "scripts/make_attempt_fixtures.py"
@@ -576,10 +576,10 @@
       "reference_body_part": "left_arm",
       "mirrored": false,
       "within": [
-        3.75,
-        6.0
+        7.75,
+        10.0
       ],
-      "claim": "The spliced wrong LEFT arm (4.0-5.75 s) is reported as a left-arm joint-angle correction in that window."
+      "claim": "The spliced wrong LEFT arm (8.0-9.75 s) is reported as a left-arm joint-angle correction in that window."
     },
     {
       "id": "fb-left-arm-only",
@@ -605,8 +605,8 @@
       "reference_body_part": "left_arm",
       "mirrored": true,
       "within": [
-        3.75,
-        6.0
+        7.75,
+        10.0
       ],
       "claim": "Flipped (a mirror-image learner): the same mistake is named on the learner's own RIGHT arm, recorded as mirroring the dancer's left."
     },

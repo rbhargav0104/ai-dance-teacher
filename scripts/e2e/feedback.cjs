@@ -1,7 +1,7 @@
 // Feedback browser check (Outcome 8 exit gate: "known fixture errors generate the correct
 // category/body part/time and can be replayed").
 //  - uploads the REAL wrong-arm fixture (fixtures/attempts/girl_left_arm_out.mp4: the dancer's
-//    left arm is spliced from 4 s earlier during 4.0–5.75 s) as a full-dance attempt;
+//    left arm is spliced from 8 s earlier during 8.0–9.75 s) as a full-dance attempt;
 //  - the Coach notes list a joint-angle correction on the LEFT arm inside that window;
 //  - Replay seeks the attempt to the item's replay window, plays it and stops at its end; the
 //    reference follows along the measured alignment; "Pause on it" holds the compared frame;
@@ -18,7 +18,7 @@ const OUT = path.resolve(process.argv[2] || '.');
 const WEB = process.env.WEB || 'http://localhost:3000';
 const ROOT = path.resolve(__dirname, '..', '..');
 const ATTEMPTS = path.join(ROOT, 'fixtures', 'attempts');
-const SPLICE = [3.75, 6.0]; // reference seconds around the spliced 4.0–5.75 s window
+const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 s window
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

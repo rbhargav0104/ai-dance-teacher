@@ -23,12 +23,12 @@ _Last updated: 2026-11-29 ~03:00 IST (build session 10)_
 States: planned → implemented → tested → deployed. Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Next: Outcome 9 report, weakest-section loop, dashboard.
 
 ### Outcome 8 exit gate — evidence ("known fixture errors generate the correct category/body part/time and can be replayed")
-- *New real wrong-limb fixtures* (`scripts/make_attempt_fixtures.py`, pixels only): `girl_left_arm_out` — 4.0–5.75 s the
-  frame right of the dancer's torso (her LEFT arm) is taken from 4 s earlier, where that arm is held out with a bent
+- *New real wrong-limb fixtures* (`scripts/make_attempt_fixtures.py`, pixels only): `girl_left_arm_out` — 8.0–9.75 s the
+  frame right of the dancer's torso (her LEFT arm) is taken from 8 s earlier, where that arm is held out with a bent
   elbow; `girl_left_arm_out_mirrored` — the same, flipped (a learner who copies as a mirror image).
 - *Golden claims on real footage* (`feedback_relations` in `fixtures/fixture_manifest.json`, 13 claims, evaluated in
   `tests/test_scoring_golden.py` through the public report API): girl_good and boy_good → no corrections; wrong arm →
-  a "Straighten your left elbow…" correction (joint_angle, left_arm, 4.42–5.67 s) and nothing else;
+  "Straighten your left elbow much more — over 90° away from the dancer's" (joint_angle, left_arm, 8.0–9.75 s) and nothing else;
   mirrored → the learner's own RIGHT arm, recorded as mirroring the dancer's left, never "left"; 4 s freeze → "You held
   still here…" (missing_move) at 5.25–7.08 / 7.67–8.92 s with no angle/timing noise inside it; 0.4 s late (both refs) →
   timing +0.42 s "behind"; 1.1× → pace "about 10% faster"; blocked view 5–8 s → no corrections there, a "couldn't see
@@ -41,7 +41,7 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
   fields + replay window; deterministic; run clustering; wording helpers (no precise-looking > 90° numbers).
 - *Browser* (`node scripts/e2e/feedback.cjs`, also in CI): uploads the wrong-arm fixture → Coach notes show the left-elbow
   row → **Replay** plays the attempt 1 s around it and stops at the window end, reference follows the alignment
-  (6.67 vs 6.67 s) → **Pause on it** holds the compared frame (5.08 s);
+  (10.75 vs 10.75 s) → **Pause on it** holds the compared frame (8.83 s);
   mirrored upload → right arm + mirror note; iPhone 13 replay; no console errors, no overflow.
 
 ### Outcome 7 exit gate — evidence ("scores are deterministic, bounded, evidence-linked, and suppressed/qualified when data quality is inadequate")
@@ -375,8 +375,8 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 
 - Feedback: thresholds (20°/35° angles, 12°/25° tilt, 0.2 s/0.3 s timing, 6 % pace) calibrated on 2 references (legs
   cropped, so no knee/hip notes have been seen on real footage) + variants; not rated by a human teacher. Tilt is judged
-  in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice; a cut at x = 425 made MediaPipe lose the
-  body for 1.4 s and behaved differently on the CI runner, so the cut moved to x = 410 (fully tracked locally). Short
+  in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice; splices at 4–5.75 s lost body tracking on the
+  CI runner (not locally), so it moved to 8–9.75 s, where the original is tracked in every frame. Short
   angle runs right beside untracked spans now need ≥ 5 measured frames (a clean re-encode produced one on CI).
 - Scoring: half-credit errors and gates calibrated on 2 references (both crop the legs) + their FFmpeg variants; no
   third reference, no real wrong-limb fixture, no human-rated attempts. Rhythm uses body-motion envelopes only (no
@@ -420,7 +420,7 @@ The one-click Codespaces path lands on Dec 3. Until then:
      **Coach notes** below the score list what to fix, when ("Straighten your left elbow more — about 75° straighter"),
      with **Replay** (plays that moment on both videos) and **Pause on it**; your skeleton is coloured green / yellow /
      red / grey by how close each body part was. To see a known mistake, upload `fixtures/attempts/girl_left_arm_out.mp4`
-     (wrong left arm at 0:04) or `girl_left_arm_out_mirrored.mp4` (told about your right arm) as a full-dance attempt.
+     (wrong left arm at 0:08) or `girl_left_arm_out_mirrored.mp4` (told about your right arm) as a full-dance attempt.
    - **Two dancers**: upload `fixtures/multi/duo_girl_left.mp4` from the repo → **Analyze Choreography** → "Who should we
      follow?" → tap either dancer → ~10 s later the avatar and sections follow only that person; **Follow someone else**
      switches. (Camera needs localhost or https; on a phone over
