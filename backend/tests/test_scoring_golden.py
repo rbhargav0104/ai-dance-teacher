@@ -84,7 +84,15 @@ def check_feedback(rel: dict[str, Any], reports: dict[str, dict[str, Any]]) -> N
                 or rel["delta"][0] <= float(it["measured_delta"]) <= rel["delta"][1]
             )
         ]
-        assert found, (rel["id"], seen)
+        if not found:  # say what WAS measured there, so a runner-specific miss is diagnosable
+            part = rel.get("body_part")
+            levels = [
+                (f["ref_t"], f["parts"].get(part)) if part else f["ref_t"]
+                for f in fb["overlay"]
+                if lo <= f["ref_t"] <= hi
+            ]
+            notes = [n["reference_span"] for n in fb["notes"]]
+            raise AssertionError((rel["id"], seen, "overlay", levels, "untracked", notes))
         it = found[0]
         # Replayable: the replay interval surrounds the moment on both videos.
         rp = it["replay"]
