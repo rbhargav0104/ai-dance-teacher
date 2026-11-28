@@ -74,6 +74,7 @@ class FeedbackConfig:
     # Clustering.
     min_run_s: float = 0.33
     min_run_frames: int = 3
+    near_untracked_min_frames: int = 5  # measured frames a run beside an untracked span needs
     merge_gap_s: float = 0.5
     smooth_frames: int = 3  # running median over ~0.25 s at 12 fps
     # Timing.
@@ -356,6 +357,11 @@ class _Builder:
                         vals = vals[np.isfinite(vals) & (sign * vals > 0)]
                         if vals.size < cfg.min_run_frames:
                             continue
+                        measured = int(np.isfinite(signed[i0 : i1 + 1]).sum())
+                        if self.near_masked(lo, hi) and measured < cfg.near_untracked_min_frames:
+                            # Tracking degrades right before it is lost: a short run touching an
+                            # untracked span is not trusted (seen on a clean re-encode on CI).
+                            continue
                         delta = float(np.median(vals))
                         ref_part, _ = _ANGLE_PART[name]
                         own_part = learner_side(ref_part, self.mirrored)
@@ -363,7 +369,6 @@ class _Builder:
                         sev = "high" if abs(delta) >= cfg.angle_high_deg else "medium"
                         if not self.confident and sev == "high":
                             sev = "medium"
-                        measured = int(np.isfinite(signed[i0 : i1 + 1]).sum())
                         out.append(
                             self.item(
                                 category="joint_angle",
@@ -409,6 +414,11 @@ class _Builder:
             if self.in_missing(lo, hi):
                 continue
             sel = slice(i0, i1 + 1)
+            if (
+                self.near_masked(lo, hi)
+                and int(np.isfinite(diff[sel]).sum()) < cfg.near_untracked_min_frames
+            ):
+                continue
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
                 lr = float(np.nanmedian(self.lean_r[sel]))

@@ -331,3 +331,8 @@ Found during the run: alignment offsets right beside untracked spans gave a fals
 
 Next: Outcome 9 — complete report (strongest/weakest, most common correction, AI-coach summary from structured
 results), Practice-weakest-section loop, history/latest/best/progress dashboard, deletion/retention controls.
+- CI run 46189144472 (a200180) on `build` → **red** (backend golden test only): on the runner, girl_good got a 4-frame
+  left-elbow run right before an untracked span, and the x = 425 splice lost tracking so the wrong arm wasn't seen.
+  Fix: splice at x = 410 (arm + body tracked in all 21 spliced frames, both orientations) and runs touching an untracked
+  span need ≥ 5 measured frames. Re-ran `pytest tests/test_feedback_math.py tests/test_scoring_golden.py` → 20 passed;
+  `feedback.cjs` → OK. `main` untouched until `build` is green.

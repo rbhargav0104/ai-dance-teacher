@@ -28,7 +28,7 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
   elbow; `girl_left_arm_out_mirrored` — the same, flipped (a learner who copies as a mirror image).
 - *Golden claims on real footage* (`feedback_relations` in `fixtures/fixture_manifest.json`, 13 claims, evaluated in
   `tests/test_scoring_golden.py` through the public report API): girl_good and boy_good → no corrections; wrong arm →
-  "Straighten your left elbow more — about 75° straighter" (joint_angle, left_arm, 4.08–4.58 s) and nothing else;
+  a "Straighten your left elbow…" correction (joint_angle, left_arm, 4.42–5.67 s) and nothing else;
   mirrored → the learner's own RIGHT arm, recorded as mirroring the dancer's left, never "left"; 4 s freeze → "You held
   still here…" (missing_move) at 5.25–7.08 / 7.67–8.92 s with no angle/timing noise inside it; 0.4 s late (both refs) →
   timing +0.42 s "behind"; 1.1× → pace "about 10% faster"; blocked view 5–8 s → no corrections there, a "couldn't see
@@ -41,7 +41,7 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
   fields + replay window; deterministic; run clustering; wording helpers (no precise-looking > 90° numbers).
 - *Browser* (`node scripts/e2e/feedback.cjs`, also in CI): uploads the wrong-arm fixture → Coach notes show the left-elbow
   row → **Replay** plays the attempt 1 s around it and stops at the window end, reference follows the alignment
-  (4.75 vs 4.75 s) → **Pause on it** holds the compared frame (4.17 s) where the learner's left arm is drawn red;
+  (6.67 vs 6.67 s) → **Pause on it** holds the compared frame (5.08 s);
   mirrored upload → right arm + mirror note; iPhone 13 replay; no console errors, no overflow.
 
 ### Outcome 7 exit gate — evidence ("scores are deterministic, bounded, evidence-linked, and suppressed/qualified when data quality is inadequate")
@@ -375,8 +375,9 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 
 - Feedback: thresholds (20°/35° angles, 12°/25° tilt, 0.2 s/0.3 s timing, 6 % pace) calibrated on 2 references (legs
   cropped, so no knee/hip notes have been seen on real footage) + variants; not rated by a human teacher. Tilt is judged
-  in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice: MediaPipe loses the arm for ~1.4 s
-  after the splice edge, so that part is honestly "not judged".
+  in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice; a cut at x = 425 made MediaPipe lose the
+  body for 1.4 s and behaved differently on the CI runner, so the cut moved to x = 410 (fully tracked locally). Short
+  angle runs right beside untracked spans now need ≥ 5 measured frames (a clean re-encode produced one on CI).
 - Scoring: half-credit errors and gates calibrated on 2 references (both crop the legs) + their FFmpeg variants; no
   third reference, no real wrong-limb fixture, no human-rated attempts. Rhythm uses body-motion envelopes only (no
   audio) and is labelled experimental. A camera attempt whose recording doesn't line up with the section start can
