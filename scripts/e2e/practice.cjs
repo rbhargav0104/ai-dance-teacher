@@ -50,6 +50,12 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
     }
     throw new Error('attempt analysis timed out');
   };
+  // Screenshots are evidence, not checks: a slow software-GL runner may take long on a tall
+  // full page, so allow 90 s and log (don't fail) if one still can't be taken.
+  const shot = async (target, file, opts = {}) => {
+    try { await target.screenshot({ path: path.join(OUT, file), timeout: 90000, ...opts }); }
+    catch (e) { console.log(`note screenshot ${file} skipped: ${e.message.split('\n')[0]}`); }
+  };
   const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
   const browser = await chromium.launch({
@@ -84,7 +90,7 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
     await page.waitForURL(/\/practice\?section=/);
     await page.getByTestId('practice-target').getByText(section.title).waitFor();
     check(true, `section CTA opens practice for "${section.title}"`);
-    await page.screenshot({ path: path.join(OUT, 'practice-intro-desktop.png') });
+    await shot(page, 'practice-intro-desktop.png');
     await page.getByTestId('camera-on').click();
     await page.locator('[data-phase="live"]').waitFor({ timeout: 15000 });
     await page.waitForFunction(() => (document.querySelector('video[aria-label^="Live camera"]')?.videoWidth ?? 0) > 0, null, { timeout: 15000 });
@@ -98,7 +104,7 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
     await page.waitForTimeout(800);
     const guidePlaying = await page.getByTestId('reference-guide').evaluate((v) => !v.paused && v.currentTime > 0);
     check(guidePlaying, 'reference guide plays alongside the recording');
-    await page.screenshot({ path: path.join(OUT, 'practice-recording-desktop.png') });
+    await shot(page, 'practice-recording-desktop.png');
     await page.waitForTimeout(4200);
     const clock = await page.getByTestId('rec-clock').innerText();
     check(/REC 0:0[45]/.test(clock), `elapsed clock "${clock}"`);
@@ -194,8 +200,8 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
     } else {
       check((await page.getByTestId('score-withheld').count()) === 1, `no numbers when the score is withheld (${rep.reason})`);
     }
-    await page.getByTestId('score-card').screenshot({ path: path.join(OUT, 'score-card-desktop.png') });
-    await page.screenshot({ path: path.join(OUT, 'attempt-review-desktop.png') });
+    await shot(page.getByTestId('score-card'), 'score-card-desktop.png');
+    await shot(page, 'attempt-review-desktop.png');
     check((await overflow(page)) <= 0, 'desktop review: no horizontal overflow');
     // Developer alignment view.
     await page.getByTestId('alignment-link').click();
@@ -207,7 +213,7 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
       const dots = await page.locator('[data-testid="alignment-path"] circle').count();
       check(dots === al.frames.length, `alignment path draws every paired reference frame (${dots})`);
     }
-    await page.screenshot({ path: path.join(OUT, 'alignment-desktop.png'), fullPage: true });
+    await shot(page, 'alignment-desktop.png', { fullPage: true });
     check((await overflow(page)) <= 0, 'desktop alignment view: no horizontal overflow');
     await ctx.close();
 
@@ -217,18 +223,18 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
     await m.page.getByTestId('side-by-side').waitFor({ timeout: 30000 });
     await m.page.getByTestId('score-card').waitFor({ timeout: 30000 });
     await m.page.waitForTimeout(800);
-    await m.page.screenshot({ path: path.join(OUT, 'attempt-review-mobile.png'), fullPage: true });
-    await m.page.getByTestId('score-card').screenshot({ path: path.join(OUT, 'score-card-mobile.png') });
+    await shot(m.page, 'attempt-review-mobile.png', { fullPage: true });
+    await shot(m.page.getByTestId('score-card'), 'score-card-mobile.png');
     check((await overflow(m.page)) <= 0, 'mobile review: no horizontal overflow');
     await m.page.goto(`${WEB}/studio/practice/${attemptId}/alignment`);
     await m.page.getByTestId('alignment-report').waitFor({ timeout: 30000 });
-    await m.page.screenshot({ path: path.join(OUT, 'alignment-mobile.png'), fullPage: true });
+    await shot(m.page, 'alignment-mobile.png', { fullPage: true });
     check((await overflow(m.page)) <= 0, 'mobile alignment view: no horizontal overflow');
     await m.page.goto(`${WEB}/studio/projects/${pid}/practice`);
     await m.page.getByTestId('camera-on').click();
     await m.page.locator('[data-phase="live"]').waitFor({ timeout: 15000 });
     await m.page.waitForTimeout(500);
-    await m.page.screenshot({ path: path.join(OUT, 'practice-camera-mobile.png'), fullPage: true });
+    await shot(m.page, 'practice-camera-mobile.png', { fullPage: true });
     check((await overflow(m.page)) <= 0, 'mobile practice: no horizontal overflow');
     await m.ctx.close();
   }
@@ -289,7 +295,7 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
     await page.getByRole('button', { name: 'Upload a video instead' }).click();
     await page.getByTestId('attempt-file').waitFor({ state: 'attached' });
     check(true, 'upload fallback offered');
-    await page.screenshot({ path: path.join(OUT, 'practice-camera-denied.png') });
+    await shot(page, 'practice-camera-denied.png');
     await denied.close();
   }
 

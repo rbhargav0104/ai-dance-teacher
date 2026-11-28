@@ -45,6 +45,12 @@ const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 
     }
     throw new Error('attempt analysis timed out');
   };
+  // Screenshots are evidence, not checks: a slow software-GL runner may take long on a tall
+  // full page, so allow 90 s and log (don't fail) if one still can't be taken.
+  const shot = async (target, file, opts = {}) => {
+    try { await target.screenshot({ path: path.join(OUT, file), timeout: 90000, ...opts }); }
+    catch (e) { console.log(`note screenshot ${file} skipped: ${e.message.split('\n')[0]}`); }
+  };
   const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   const overlaps = (span, lo, hi) => Math.min(span[1], hi) - Math.max(span[0], lo) > 0;
   // Same rule as frontend/lib/alignment.ts referenceTimeAt (as in practice.cjs).
@@ -120,7 +126,7 @@ const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 
     check(Math.abs(rEnd - want) <= 0.25, `reference follows the matched move along the alignment (${rEnd.toFixed(2)} vs ${want.toFixed(2)})`);
     check(Math.abs(hit.replay.reference_end - want) <= 0.35, `item's reference replay window agrees with the alignment (${hit.replay.reference_end} vs ${want.toFixed(2)})`);
     check((await row.evaluate((el) => el.className)).includes('bg-lime'), 'replayed row is highlighted');
-    await page.getByTestId('side-by-side').screenshot({ path: path.join(OUT, 'feedback-replay-end-desktop.png') });
+    await shot(page.getByTestId('side-by-side'), 'feedback-replay-end-desktop.png');
 
     // Pause on it: holds the compared frame.
     await row.getByTestId('feedback-freeze').click();
@@ -128,8 +134,8 @@ const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 
     await page.waitForTimeout(300);
     const frozen = await learnerTime(page);
     check(Math.abs(frozen - hit.learner_time) <= 0.15, `"Pause on it" holds the compared moment (${frozen.toFixed(2)} vs ${hit.learner_time})`);
-    await page.getByTestId('side-by-side').screenshot({ path: path.join(OUT, 'feedback-moment-desktop.png') });
-    await page.getByTestId('feedback-panel').screenshot({ path: path.join(OUT, 'feedback-panel-desktop.png') });
+    await shot(page.getByTestId('side-by-side'), 'feedback-moment-desktop.png');
+    await shot(page.getByTestId('feedback-panel'), 'feedback-panel-desktop.png');
     check((await overflow(page)) <= 0, 'desktop: no horizontal overflow');
     await ctx.close();
   }
@@ -160,8 +166,8 @@ const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 
     await m.page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]').paused === false, null, { timeout: 10000 }).catch(() => {});
     await m.page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]').paused, null, { timeout: 15000 });
     check(true, 'mobile: replay plays and stops');
-    await m.page.screenshot({ path: path.join(OUT, 'feedback-mobile.png'), fullPage: false });
-    await m.page.getByTestId('feedback-panel').screenshot({ path: path.join(OUT, 'feedback-panel-mobile.png') });
+    await shot(m.page, 'feedback-mobile.png', { fullPage: false });
+    await shot(m.page.getByTestId('feedback-panel'), 'feedback-panel-mobile.png');
     check((await overflow(m.page)) <= 0, 'mobile: no horizontal overflow');
     await m.ctx.close();
   }

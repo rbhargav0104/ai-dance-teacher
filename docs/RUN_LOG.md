@@ -347,3 +347,7 @@ results), Practice-weakest-section loop, history/latest/best/progress dashboard,
 - CI run 46196519422 (e1c4ac7) on `build` → **green** (backend incl. golden feedback claims on the runner, frontend,
   smoke incl. the new Feedback browser check, LIMITED smoke). `main` fast-forwarded to e1c4ac7. This run-log line is on
   `build` only; the next session ships it to `main` with its own green run.
+- After `main` was fast-forwarded, CI run 46198760490 on `main` (same commit e1c4ac7 that was green on `build`) went
+  **red** in the smoke job: `practice.cjs` timed out taking a full-page iPhone screenshot (the review page is taller now;
+  software GL on the runner). Flaky evidence step, not a product failure — but it reached `main`. Fix: e2e screenshots
+  get 90 s and are logged, not fatal, when they can't be taken (`practice.cjs`, `feedback.cjs`). Local: both OK.
