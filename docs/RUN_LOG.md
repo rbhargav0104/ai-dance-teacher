@@ -382,3 +382,9 @@ Commands and results:
   real-footage progress test on the runner): `practice.cjs` read the recording clock 4.2 s after a screenshot that is slow
   on the runner and saw 0:06 instead of 0:04–0:05 — a wall-clock assumption in the check, not a product fault. The check
   now compares the clock with the real elapsed time (±1 s). Local: PRACTICE CHECK OK. `main` untouched until green.
+- CI run 46246710785 (737b48b) on `build` → **green** (backend incl. real-footage progress/coach tests on the runner,
+  frontend, smoke incl. the new Report/repeat/progress browser check, LIMITED smoke). `main` fast-forwarded to 737b48b.
+  This run-log line is on `build` only; the next session ships it to `main` with its own green run.
+
+Next: Outcome 10 — Postgres + durable worker (FOR UPDATE SKIP LOCKED), private storage adapter (S3/MinIO), Supabase
+auth/RLS adapters tested against local Postgres/MinIO in CI, multi-user isolation, rate limits, observability.
