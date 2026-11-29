@@ -29,7 +29,8 @@ class AuthMode(StrEnum):
 
 class StorageProvider(StrEnum):
     local = "local"
-    supabase = "supabase"
+    s3 = "s3"  # any private S3-compatible bucket (MinIO, AWS S3, R2)
+    supabase = "supabase"  # Supabase Storage through its S3 endpoint
 
 
 class Settings(BaseSettings):
@@ -85,6 +86,31 @@ class Settings(BaseSettings):
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
     supabase_bucket: str = "dance-media"
+    # Access-token verification. Default: the project's JWKS (asymmetric signing keys).
+    # SUPABASE_JWT_SECRET enables legacy HS256 tokens too. Keep both server-side only.
+    supabase_jwt_secret: str = ""
+    supabase_jwks_url: str = ""
+    supabase_jwt_audience: str = "authenticated"
+
+    # Private object storage over the S3 API (STORAGE_PROVIDER=s3 or supabase).
+    s3_endpoint_url: str = ""  # supabase: defaults to $SUPABASE_URL/storage/v1/s3
+    s3_region: str = "us-east-1"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_bucket: str = ""  # supabase: defaults to $SUPABASE_BUCKET
+    s3_key_prefix: str = ""
+    s3_force_path_style: bool = True
+
+    @property
+    def resolved_s3(self) -> tuple[str | None, str]:
+        """(endpoint_url, bucket) for the S3 adapter."""
+        endpoint = self.s3_endpoint_url or None
+        bucket = self.s3_bucket
+        if self.storage_provider is StorageProvider.supabase:
+            if not endpoint and self.supabase_url:
+                endpoint = self.supabase_url.rstrip("/") + "/storage/v1/s3"
+            bucket = bucket or self.supabase_bucket
+        return endpoint, bucket
 
     @model_validator(mode="before")
     @classmethod
@@ -134,8 +160,16 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL must point at PostgreSQL")
         if self.auth_mode is not AuthMode.supabase:
             problems.append("AUTH_MODE must be supabase (local sessions are dev-only)")
+        elif not self.supabase_url.startswith("https://"):
+            problems.append("SUPABASE_URL must be the project's https URL")
         if self.storage_provider is StorageProvider.local:
             problems.append("STORAGE_PROVIDER must be a private object store, not local disk")
+        else:
+            endpoint, bucket = self.resolved_s3
+            if not bucket or not self.s3_access_key_id or not self.s3_secret_access_key:
+                problems.append("object storage needs a bucket and S3 access keys")
+            if endpoint and not endpoint.startswith("https://"):
+                problems.append("object storage endpoint must use https")
         if self.secret_key == DEV_SECRET_PLACEHOLDER or len(self.secret_key) < 32:
             problems.append("SECRET_KEY must be a strong random value (>= 32 chars)")
         if not self.cors_origins or any(o == "*" for o in self.cors_origins):

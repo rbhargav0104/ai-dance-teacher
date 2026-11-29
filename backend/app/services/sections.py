@@ -115,9 +115,11 @@ def _thumbnail(
 ) -> str | None:
     if not ref.canonical_object_key:
         return None
-    src = storage.local_path(ref.canonical_object_key)
     settings.tmp_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=settings.tmp_dir, prefix="thumb-") as tmp:
+    with (
+        storage.open_local(ref.canonical_object_key) as src,
+        tempfile.TemporaryDirectory(dir=settings.tmp_dir, prefix="thumb-") as tmp,
+    ):
         dest = Path(tmp) / "t.jpg"
         try:
             make_poster(src, dest, at_seconds=at, timeout_s=30)

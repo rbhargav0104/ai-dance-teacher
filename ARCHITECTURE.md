@@ -45,6 +45,17 @@ Browser ──/api/*──▶ Next.js (frontend, :3000) ──rewrite──▶ F
   pose-runtime self-test reported within 30 s. SIGTERM → no new claims, the running job goes back to the queue at
   its next progress step without using an attempt; SIGKILL → the lease lapses and the next worker re-runs it (frames
   are replaced in one transaction, so nothing is duplicated).
+- **Identity** — `AUTH_MODE=local` (dev/demo signed tokens) or `supabase` (`app/auth/supabase.py`: access token
+  verified against the project's JWKS — ES256/RS256 — or the legacy HS256 secret; issuer, audience, expiry, role
+  `authenticated` and subject required; anon/service tokens refused; first request creates that account's `users`
+  row). **RLS** (migration 0010, PostgreSQL): RLS on every table; with Supabase's `auth.uid()` present, a SELECT-only
+  owner policy per user table for the `authenticated` role (via a SECURITY DEFINER lookup to avoid recursion);
+  internal tables have no policy (deny). The API connects as the table owner and checks ownership itself.
+- **Storage** — `ObjectStorage` protocol: `put_file`, `open_local` (a file for FFmpeg/OpenCV inside a `with`; S3 =
+  private temp copy in a 0700 dir, always removed), `read_range` (ranged media proxied by the API), `size`, `exists`,
+  `delete`, `delete_prefix` (never touches a sibling prefix), `healthy`. Adapters: `local` (0600 files) and `s3`
+  (`app/storage/s3.py`, boto3; Supabase Storage's S3 endpoint, MinIO in CI, AWS/R2). Buckets stay private: media only
+  leaves through the API's short-lived owner-bound links.
 - **Rate limits** — `app/ratelimit.py`: fixed windows in `rate_limit_counters` (one atomic upsert per hit, shared by
   every API process): sessions per client IP, uploads / analyses / signed links per user → 429 + `Retry-After`.
   `X-Forwarded-For` is used only behind `TRUSTED_PROXY_HOPS` proxies. A failing counter store allows the request.
@@ -57,8 +68,7 @@ Browser ──/api/*──▶ Next.js (frontend, :3000) ──rewrite──▶ F
 
 - Outcomes 3–9: segmentation, Teacher Mode, learner capture, normalization + bounded DTW, versioned scoring,
   feedback, report/dashboard — pure math in isolated `app/<domain>` modules with deterministic unit tests.
-- Outcome 10 (rest): Supabase auth (JWT) + RLS policies, private S3-compatible storage adapter (Supabase Storage's
-  S3 endpoint; MinIO in CI).
+- Outcome 10 (rest): frontend Supabase sign-in (supabase-js) when `NEXT_PUBLIC_SUPABASE_URL` is set.
 - Outcome 11: Codespaces devcontainer + docker compose, Playwright E2E with a fake webcam.
 
 ## Development job model

@@ -418,5 +418,22 @@ Commands and results:
 - Dev layout (SQLite, thread worker): `scripts/smoke.sh` → SMOKE OK; `teacher-mode.cjs` → OK.
 - Frontend unchanged this session.
 
-Next: Outcome 10 part 2 — Supabase auth (JWT verification, `AUTH_MODE=supabase`) + RLS policies tested on local
-Postgres, private S3-compatible storage adapter (Supabase Storage S3 endpoint) tested against MinIO in CI.
+- CI run 46309042576 (4d4835a) on `build` → **green** (backend, backend-postgres, frontend, smoke,
+  smoke-production-layout). `main` fast-forwarded to 4d4835a.
+
+Part 2 (same session, 03:00–03:40 IST): Supabase identity, RLS, private S3 storage.
+- `app/auth/supabase.py` + `deps.py` supabase branch (PyJWT 2.10.1 with crypto); settings `SUPABASE_JWT_SECRET`,
+  `SUPABASE_JWKS_URL`, `SUPABASE_JWT_AUDIENCE`.
+- Migration 0010 (RLS + owner policies when `auth.uid()` exists).
+- Storage protocol: `open_local` + `read_range` replace `local_path` (pipelines, thumbnails, media streaming);
+  `app/storage/s3.py` (boto3 1.38.23); `STORAGE_PROVIDER=s3|supabase`, `S3_*` settings; production config checks.
+- Tests: `test_supabase_auth.py`, `test_rls.py`, `test_storage_s3.py` (moto[server] 5.1.5 locally; MinIO in CI).
+  CI: MinIO for backend-postgres, production-layout smoke now on S3.
+- `uv run ruff check . && uv run ruff format --check . && uv run mypy` → clean. Full suites: SQLite → 323 passed,
+  4 skipped (Postgres-only); PostgreSQL 16 → 327 passed (after updating two tests that encoded the old contract: a
+  production config now also needs Supabase URL + S3 keys; a local token in supabase mode is 401, not 503).
+- Production layout with S3 locally (Postgres + moto S3 server + API external + worker + web): `scripts/smoke.sh` →
+  SMOKE OK; `practice.cjs`, `progress.cjs` → OK; nothing written under DATA_DIR except an empty tmp dir.
+
+Next: browser Supabase sign-in for `AUTH_MODE=supabase` (supabase-js, magic link) + Outcome 11 (devcontainer,
+docker compose, Playwright E2E, Vercel/Railway/Supabase configs, RUNBOOK).

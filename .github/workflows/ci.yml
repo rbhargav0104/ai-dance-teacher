@@ -59,6 +59,8 @@ jobs:
           --health-cmd "pg_isready -U adt" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       TEST_DATABASE_URL: postgresql://adt:adt-ci-only@localhost:5432/adt_test
+      S3_TEST_ACCESS_KEY_ID: adt-ci-access
+      S3_TEST_SECRET_ACCESS_KEY: adt-ci-secret-key
     defaults:
       run:
         working-directory: backend
@@ -80,7 +82,21 @@ jobs:
       - name: Download pose model (SHA-256 pinned)
         working-directory: .
         run: scripts/download_model.sh
-      - name: Tests on PostgreSQL
+      - name: Start MinIO (S3-compatible private storage)
+        working-directory: .
+        run: |
+          if docker run -d --name minio -p 9000:9000 \
+               -e MINIO_ROOT_USER=adt-ci-access -e MINIO_ROOT_PASSWORD=adt-ci-secret-key \
+               minio/minio:RELEASE.2025-04-22T22-12-26Z server /data; then
+            for i in $(seq 1 30); do curl -fsS http://localhost:9000/minio/health/ready && break; sleep 1; done
+            if curl -fsS http://localhost:9000/minio/health/ready; then
+              echo "S3_TEST_ENDPOINT=http://localhost:9000" >> "$GITHUB_ENV"
+              echo "S3 tests run against MinIO"
+              exit 0
+            fi
+          fi
+          echo "::warning::MinIO unavailable; S3 tests fall back to moto's S3 server"
+      - name: Tests on PostgreSQL (+ S3 storage)
         run: uv run pytest -v
 
   smoke-production-layout:
@@ -100,6 +116,11 @@ jobs:
     env:
       DATABASE_URL: postgresql://adt:adt-ci-only@localhost:5432/adt
       WORKER_MODE: external
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT_URL: http://localhost:9000
+      S3_BUCKET: dance-media
+      S3_ACCESS_KEY_ID: adt-ci-access
+      S3_SECRET_ACCESS_KEY: adt-ci-secret-key
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -124,6 +145,19 @@ jobs:
           scripts/download_model.sh
           (cd backend && uv sync --extra vision --locked)
           (cd frontend && npm ci && npm run build)
+      - name: Start private S3 storage (MinIO; moto S3 server if MinIO can't be pulled)
+        run: |
+          if docker run -d --name minio -p 9000:9000 \
+               -e MINIO_ROOT_USER=adt-ci-access -e MINIO_ROOT_PASSWORD=adt-ci-secret-key \
+               minio/minio:RELEASE.2025-04-22T22-12-26Z server /data; then
+            for i in $(seq 1 30); do curl -fsS http://localhost:9000/minio/health/ready && break; sleep 1; done
+          fi
+          if ! curl -fsS http://localhost:9000/minio/health/ready; then
+            echo "::warning::MinIO unavailable; using moto's S3 server"
+            (cd backend && nohup uv run moto_server -H 127.0.0.1 -p 9000 > ../s3.log 2>&1 &)
+            sleep 5
+          fi
+          (cd backend && uv run python -c "import boto3,os; boto3.client('s3', endpoint_url=os.environ['S3_ENDPOINT_URL'], region_name='us-east-1', aws_access_key_id=os.environ['S3_ACCESS_KEY_ID'], aws_secret_access_key=os.environ['S3_SECRET_ACCESS_KEY']).create_bucket(Bucket=os.environ['S3_BUCKET']); print('bucket ready')")
       - name: Migrate and start API, worker and web
         run: |
           (cd backend && uv run alembic upgrade head)
@@ -135,8 +169,8 @@ jobs:
             [[ "$s" == "ready" ]] && curl -fsS http://localhost:3000/ >/dev/null 2>&1 && break
             sleep 1
           done
-          curl -fsS http://localhost:8000/api/health
-      - name: Smoke (real analysis by the separate worker)
+          curl -fsS http://localhost:8000/api/health | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d); assert d["storage_provider"]=="s3" and d["storage"]["ok"]'
+      - name: Smoke (real analysis by the separate worker, media in S3)
         run: scripts/smoke.sh
       - name: Worker stop → LIMITED; restart → READY
         run: |

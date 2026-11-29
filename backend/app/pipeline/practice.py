@@ -57,7 +57,8 @@ def run_practice_analysis(
     settings.tmp_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=settings.tmp_dir, prefix="practice-") as tmp:
         progress("preparing", 0.02)
-        prepared = prepare(storage.local_path(practice.source_object_key), Path(tmp), settings)
+        with storage.open_local(practice.source_object_key) as source:
+            prepared = prepare(source, Path(tmp), settings)
         progress("preparing", 0.12)
         canonical_key = f"{prefix}/canonical.mp4"
         poster_key = f"{prefix}/poster.jpg"

@@ -176,3 +176,15 @@ Append new entries at the bottom. Format: date — decision — reason.
   outside production.
 - 2026-11-30 — `practice_sessions.media_removed_at` (0008) made timezone-aware in 0009 so PostgreSQL schema exactly
   matches the models (autogenerate diff = [] on both databases).
+- 2026-11-30 — Private storage goes through the S3 API (`app/storage/s3.py`, boto3) rather than Supabase's REST storage
+  API: Supabase Storage exposes an S3 endpoint, and the same adapter is tested against MinIO/moto in CI and works with
+  AWS S3/R2. Media is proxied by the API with ranged GETs behind the existing short-lived owner-bound links (no
+  public or presigned bucket URLs reach the browser). FFmpeg/OpenCV get a private temp copy via `open_local`.
+- 2026-11-30 — Supabase tokens are verified locally (JWKS, ES256/RS256; HS256 only with SUPABASE_JWT_SECRET) instead
+  of calling Supabase per request: no network round trip, and a Supabase outage can't be mistaken for a valid session.
+  First verified request creates the account's `users` row (auth_provider `supabase`, id = token `sub`).
+- 2026-11-30 — RLS is defence in depth: the API connects as the table owner and enforces ownership itself; RLS (all
+  tables) + SELECT-only owner policies for Supabase's `authenticated` role (created only where `auth.uid()` exists)
+  make a leaked anon key read nothing but the caller's own rows. A SECURITY DEFINER lookup avoids policy recursion.
+- 2026-11-30 — MinIO stopped publishing new community images in 2025; CI pins the last known release tag and falls back
+  to moto's S3 server (with a CI warning) if it can't be pulled, so the S3 tests always run against a real HTTP endpoint.

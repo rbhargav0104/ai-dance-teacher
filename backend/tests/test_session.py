@@ -66,5 +66,6 @@ def test_local_sessions_refused_when_auth_mode_not_local(
     token = client.post("/api/session").json()["token"]
     monkeypatch.setattr(get_settings(), "auth_mode", AuthMode.supabase)
     assert client.post("/api/session").status_code == 404
+    # A local dev token is not a Supabase access token: refused, never accepted as a session.
     res = client.get("/api/me", headers={"Authorization": f"Bearer {token}"})
-    assert res.status_code == 503
+    assert res.status_code == 401 and res.json()["error"]["code"] == "invalid_session"

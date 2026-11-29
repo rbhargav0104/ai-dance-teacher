@@ -5,9 +5,13 @@ from __future__ import annotations
 import os
 import shutil
 import uuid
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
 from app.storage.base import InvalidObjectKey, validate_key
+
+CHUNK = 256 * 1024
 
 
 class LocalObjectStorage:
@@ -42,6 +46,21 @@ class LocalObjectStorage:
         if not path.is_file():
             raise FileNotFoundError(key)
         return path
+
+    def open_local(self, key: str) -> AbstractContextManager[Path]:
+        return nullcontext(self.local_path(key))
+
+    def read_range(self, key: str, start: int, length: int) -> Iterator[bytes]:
+        path = self.local_path(key)
+        with path.open("rb") as fh:
+            fh.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = fh.read(min(CHUNK, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+                yield chunk
 
     def exists(self, key: str) -> bool:
         return self._path(key).is_file()

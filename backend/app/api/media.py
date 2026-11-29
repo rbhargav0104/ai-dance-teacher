@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header
@@ -21,7 +19,6 @@ from app.storage import get_storage
 router = APIRouter(tags=["media"])
 
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
-CHUNK = 256 * 1024
 PRIVATE_HEADERS = {
     "Cache-Control": "private, no-store",
     "Accept-Ranges": "bytes",
@@ -29,18 +26,6 @@ PRIVATE_HEADERS = {
     "Content-Disposition": "inline",
     "Cross-Origin-Resource-Policy": "same-site",
 }
-
-
-def _iter_file(path: Path, start: int, length: int) -> Iterator[bytes]:
-    with path.open("rb") as fh:
-        fh.seek(start)
-        remaining = length
-        while remaining > 0:
-            chunk = fh.read(min(CHUNK, remaining))
-            if not chunk:
-                break
-            remaining -= len(chunk)
-            yield chunk
 
 
 def parse_range(header: str | None, size: int) -> tuple[int, int] | None:
@@ -84,10 +69,9 @@ def stream_media(
         raise ApiError(403, "media_link_invalid", "This video link isn't valid.")
     storage = get_storage()
     try:
-        path = storage.local_path(grant.object_key)
+        size = storage.size(grant.object_key)
     except (FileNotFoundError, ValueError) as exc:
         raise ApiError(404, "media_not_found", "This video was deleted.") from exc
-    size = path.stat().st_size
     try:
         rng = parse_range(range_header, size)
     except ValueError as exc:
@@ -96,14 +80,16 @@ def stream_media(
     if rng is None:
         headers["Content-Length"] = str(size)
         return StreamingResponse(
-            _iter_file(path, 0, size), media_type=grant.content_type, headers=headers
+            storage.read_range(grant.object_key, 0, size),
+            media_type=grant.content_type,
+            headers=headers,
         )
     start, end = rng
     length = end - start + 1
     headers["Content-Length"] = str(length)
     headers["Content-Range"] = f"bytes {start}-{end}/{size}"
     return StreamingResponse(
-        _iter_file(path, start, length),
+        storage.read_range(grant.object_key, start, length),
         status_code=206,
         media_type=grant.content_type,
         headers=headers,

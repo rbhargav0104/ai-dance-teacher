@@ -35,6 +35,9 @@ def test_production_accepts_safe_config(monkeypatch: pytest.MonkeyPatch) -> None
         "STORAGE_PROVIDER": "supabase",
         "SECRET_KEY": "x" * 48,
         "CORS_ORIGINS": "https://app.example.com",
+        "SUPABASE_URL": "https://project.supabase.co",
+        "S3_ACCESS_KEY_ID": "key-id",
+        "S3_SECRET_ACCESS_KEY": "key-secret",
     }.items():
         monkeypatch.setenv(k, v)
     assert Settings().production_problems() == []

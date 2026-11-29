@@ -17,12 +17,12 @@ _Last updated: 2026-11-30 ~02:45 IST (build session 12)_
 | 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. Gap: no third reference dance and no real wrong-limb fixture (synthetic tests cover wrong arm/elbow). |
 | 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Thresholds calibrated on 2 references only. |
 | 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
-| 10 | Production identity + durable infra | **implemented (part 1 tested)** | Exit gate met for both halves on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, rate limits, observability. Remaining this outcome: Supabase auth (JWT) + RLS policies, private S3-compatible storage adapter tested against MinIO in CI. |
+| 10 | Production identity + durable infra | **tested (backend)** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability. Remaining: the browser's Supabase sign-in screen (supabase-js) for `AUTH_MODE=supabase` — next session, with Outcome 11's deploy configs. Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16 and an S3 server. |
 | 11 | Stable deployment + full acceptance | planned | |
 
-States: planned → implemented → tested → deployed. Outcome 10 part 1 done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Next: Outcome 10 — Postgres + durable worker, private storage adapter, multi-user isolation, rate limits, observability.
+States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Next: Outcome 10 — Postgres + durable worker, private storage adapter, multi-user isolation, rate limits, observability.
 
-### Outcome 10 exit gate (part 1) — evidence ("one user cannot access another user's metadata or media; restarts do not lose or duplicate jobs")
+### Outcome 10 exit gate — evidence ("one user cannot access another user's metadata or media; restarts do not lose or duplicate jobs")
 - *Whole backend suite on PostgreSQL 16*: `TEST_DATABASE_URL=… uv run pytest` → 304 passed (fresh schema per test,
   real MediaPipe golden/progress/subject tests included); SQLite → 303 passed + 1 Postgres-only skip. Migrations match
   the models exactly on both (autogenerate diff = []), downgrade to base is clean. CI job `backend-postgres`.
@@ -40,6 +40,21 @@ States: planned → implemented → tested → deployed. Outcome 10 part 1 done 
   separate worker + web → `scripts/smoke.sh` SMOKE OK (real analysis by the worker process); worker SIGTERM → LIMITED;
   restart → READY; `/api/ops/metrics` shows the live worker. Locally on that layout the browser checks
   `progress.cjs`, `practice.cjs`, `feedback.cjs`, `choose-dancer.cjs` → all OK.
+- *Supabase identity* (`tests/test_supabase_auth.py`): tokens signed with freshly generated ES256/RS256 keys served
+  from a real JWKS HTTP endpoint (and the legacy HS256 secret) map one account → one private studio; keys fetched once;
+  refused (401, no account created): expired, wrong audience/issuer, anon/service role, no subject, right kid but
+  another key, unknown kid, `alg: none`, HS256 signed with the public key, garbage, local dev tokens. Two accounts are
+  isolated. Production config requires https Supabase URL and S3 keys.
+- *RLS* (`tests/test_rls.py`, PostgreSQL with Supabase-style `auth.uid()` + `authenticated` role): each account sees
+  exactly its own row in all 10 user tables, strangers/no subject see nothing, internal tables nothing; the
+  `authenticated` role can't write; downgrade/upgrade clean; the API (table owner) unaffected.
+- *Private S3 storage* (`tests/test_storage_s3.py`, real S3 HTTP server: MinIO in CI when it can be pulled, moto's
+  server locally): same contract as local (sizes, ranged reads across chunks, temp copies, prefix delete never touches
+  `p10` when deleting `p1`, unsafe keys refused, health); temp copies 0600 in a 0700 dir and removed on success and
+  failure; API on S3: upload → ranged 206 identical bytes → rejected upload leaves the bucket unchanged → delete
+  empties it; real MediaPipe analysis reads the source from and writes canonical/poster/thumbnails to S3.
+  Production layout with S3 (Postgres + S3 + external worker + web, locally): SMOKE OK, `practice.cjs` and
+  `progress.cjs` OK, no media on local disk.
 - *Rate limits* (`tests/test_ratelimit.py`): sessions per IP, uploads/analyses/media links per user → 429 +
   Retry-After, refused upload leaves no row, per-user independence, spoofed X-Forwarded-For ignored unless
   `TRUSTED_PROXY_HOPS`, window reset + pruning, can be disabled.
@@ -240,7 +255,8 @@ States: planned → implemented → tested → deployed. Outcome 10 part 1 done 
 
 ## What exists today
 
-- **Durable infrastructure (Outcome 10, part 1)**: PostgreSQL support (`DATABASE_URL=postgresql://…`, psycopg 3);
+- **Durable infrastructure (Outcome 10)**: `AUTH_MODE=supabase` (JWKS-verified access tokens), RLS on PostgreSQL,
+  `STORAGE_PROVIDER=s3|supabase` private object storage (migration 0010); PostgreSQL support (`DATABASE_URL=postgresql://…`, psycopg 3);
   dedicated analysis workers (`scripts/worker.sh`, API `WORKER_MODE=external`) claiming with `FOR UPDATE SKIP LOCKED`,
   lease renewal, presence rows, graceful hand-back on SIGTERM; DB-backed rate limits (429 + Retry-After); structured
   logs without tokens, per-stage job timings, `GET /api/ops/metrics`, `GET /api/health/ready`. Migration 0009.

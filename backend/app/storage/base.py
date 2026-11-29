@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Protocol
 
@@ -28,8 +30,13 @@ class ObjectStorage(Protocol):
     def put_file(self, key: str, source: Path) -> int:
         """Copy a local file into storage under `key`; returns stored size in bytes."""
 
-    def local_path(self, key: str) -> Path:
-        """Path for streaming/inspection (local adapter) or a downloaded temp copy."""
+    def open_local(self, key: str) -> AbstractContextManager[Path]:
+        """A local file with the object's bytes for FFmpeg/OpenCV, valid inside the `with`.
+        Local adapter: the stored file itself. Remote adapters: a private temp copy that is
+        deleted on exit. Raises FileNotFoundError if the object doesn't exist."""
+
+    def read_range(self, key: str, start: int, length: int) -> Iterator[bytes]:
+        """Stream `length` bytes from `start` (for ranged media responses)."""
 
     def exists(self, key: str) -> bool: ...
 

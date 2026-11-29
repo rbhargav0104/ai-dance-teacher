@@ -61,7 +61,8 @@ def run_reference_analysis(
     with tempfile.TemporaryDirectory(dir=settings.tmp_dir, prefix="job-") as tmp:
         # --- preparing: canonical copy + poster --------------------------------------------
         progress("preparing", 0.02)
-        prepared = prepare(storage.local_path(ref.source_object_key), Path(tmp), settings)
+        with storage.open_local(ref.source_object_key) as source:
+            prepared = prepare(source, Path(tmp), settings)
         progress("preparing", 0.12)
         canonical_key = f"{prefix}/canonical.mp4"
         poster_key = f"{prefix}/poster.jpg"
