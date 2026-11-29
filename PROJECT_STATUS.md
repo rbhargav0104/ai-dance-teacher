@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-29 ~14:30 IST (build session 11)_
+_Last updated: 2026-11-30 ~02:45 IST (build session 12)_
 
 ## Outcomes
 
@@ -17,10 +17,35 @@ _Last updated: 2026-11-29 ~14:30 IST (build session 11)_
 | 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. Gap: no third reference dance and no real wrong-limb fixture (synthetic tests cover wrong arm/elbow). |
 | 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Thresholds calibrated on 2 references only. |
 | 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
-| 10 | Production identity + durable infra | planned | |
+| 10 | Production identity + durable infra | **implemented (part 1 tested)** | Exit gate met for both halves on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, rate limits, observability. Remaining this outcome: Supabase auth (JWT) + RLS policies, private S3-compatible storage adapter tested against MinIO in CI. |
 | 11 | Stable deployment + full acceptance | planned | |
 
-States: planned → implemented → tested → deployed. Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Next: Outcome 10 — Postgres + durable worker, private storage adapter, multi-user isolation, rate limits, observability.
+States: planned → implemented → tested → deployed. Outcome 10 part 1 done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Next: Outcome 10 — Postgres + durable worker, private storage adapter, multi-user isolation, rate limits, observability.
+
+### Outcome 10 exit gate (part 1) — evidence ("one user cannot access another user's metadata or media; restarts do not lose or duplicate jobs")
+- *Whole backend suite on PostgreSQL 16*: `TEST_DATABASE_URL=… uv run pytest` → 304 passed (fresh schema per test,
+  real MediaPipe golden/progress/subject tests included); SQLite → 303 passed + 1 Postgres-only skip. Migrations match
+  the models exactly on both (autogenerate diff = []), downgrade to base is clean. CI job `backend-postgres`.
+- *Isolation* (`tests/test_isolation.py`): every API route with a resource id is enumerated **from the app** (25
+  method/route pairs today, incl. PATCH/POST with valid bodies and the attempt upload): another user gets 404 with the
+  same error body as a non-existent id, no id echoed; lists/dashboard empty; the owner's data unchanged afterwards.
+  Signed media: owner link works (206 range), tampered → 403, a correctly signed token naming another user for the
+  owner's object → 403, expired → 403 `media_link_expired`, dead after the dance is deleted.
+- *Restarts* (`tests/test_durable_worker.py`, real `python -m app.jobs.run_worker` processes on real footage, both DBs):
+  SIGKILL while tracking → job still "running", no frames saved → a second worker recovers it after the lease lapses
+  → succeeded with attempts 2, one analysis job, every frame stored exactly once. SIGTERM while tracking → exits 0 in
+  < 30 s, job back in the queue with its attempt refunded, project "queued", API LIMITED → next worker finishes it
+  (attempts 1); per-stage durations in the worker log. 8 concurrent claimers × 40 jobs → each claimed exactly once.
+- *Production layout* (locally and CI job `smoke-production-layout`): PostgreSQL + API (`WORKER_MODE=external`) +
+  separate worker + web → `scripts/smoke.sh` SMOKE OK (real analysis by the worker process); worker SIGTERM → LIMITED;
+  restart → READY; `/api/ops/metrics` shows the live worker. Locally on that layout the browser checks
+  `progress.cjs`, `practice.cjs`, `feedback.cjs`, `choose-dancer.cjs` → all OK.
+- *Rate limits* (`tests/test_ratelimit.py`): sessions per IP, uploads/analyses/media links per user → 429 +
+  Retry-After, refused upload leaves no row, per-user independence, spoofed X-Forwarded-For ignored unless
+  `TRUSTED_PROXY_HOPS`, window reset + pruning, can be disabled.
+- *Observability* (`tests/test_observability.py`): correlated request ids; no bearer/media tokens anywhere in logs
+  (found and fixed: signed tokens were in request logs and uvicorn's access log); upload accepted/rejected + reason;
+  ops metrics by route template with no ids; token-protected, absent in production without a token; readiness 200.
 
 ### Outcome 9 exit gate — evidence ("a learner can practice, understand results, repeat the weakest section, and see improvement history")
 - *Complete report*: `GET /api/practice-sessions/{id}/report` now also returns `coach` (`app/pose/coach.py`, `coach-1`,
@@ -214,6 +239,11 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 - *Refresh preserves project/job state*: `test_list_get_refresh_and_delete_cascade` reads the project + intake job from a fresh app instance; Playwright flow reloads `/studio` and the library shows the uploads.
 
 ## What exists today
+
+- **Durable infrastructure (Outcome 10, part 1)**: PostgreSQL support (`DATABASE_URL=postgresql://…`, psycopg 3);
+  dedicated analysis workers (`scripts/worker.sh`, API `WORKER_MODE=external`) claiming with `FOR UPDATE SKIP LOCKED`,
+  lease renewal, presence rows, graceful hand-back on SIGTERM; DB-backed rate limits (429 + Retry-After); structured
+  logs without tokens, per-stage job timings, `GET /api/ops/metrics`, `GET /api/health/ready`. Migration 0009.
 
 - **Report, repeat, progress (Outcome 9)**: the attempt page adds an **AI coach** card under the score (headline,
   measured sentences, "+N vs your last attempt", strongest/weakest section, areas to improve, **Practise weakest

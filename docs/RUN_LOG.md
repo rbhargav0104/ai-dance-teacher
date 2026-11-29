@@ -388,3 +388,35 @@ Commands and results:
 
 Next: Outcome 10 — Postgres + durable worker (FOR UPDATE SKIP LOCKED), private storage adapter (S3/MinIO), Supabase
 auth/RLS adapters tested against local Postgres/MinIO in CI, multi-user isolation, rate limits, observability.
+
+## Session 12 — 2026-11-30 01:43–02:50 IST (Outcome 10 part 1: Postgres, durable workers, isolation, rate limits, observability)
+
+Start: repo already cloned with push access; `origin/main` = 984920f, green on `main` (run 46249857486). Outcome 9 gate
+re-checked in the production-layout browser run below (`progress.cjs` → OK).
+
+Delivered:
+- PostgreSQL: `psycopg[binary]` 3.2.9, `postgres://`/`postgresql://` URLs normalised to the psycopg driver; the test
+  suite runs on Postgres when `TEST_DATABASE_URL` is set (fresh schema per test). Migration 0009: `worker_heartbeats`,
+  `rate_limit_counters`, `media_removed_at` → timezone-aware.
+- Jobs: `FOR UPDATE SKIP LOCKED` claim on Postgres; `requeue(refund_attempt=)`, `renew_lease`; worker presence,
+  lease-renewal thread, graceful stop (`WorkerStopping` → hand back), `WORKER_MODE=external`,
+  `app/jobs/run_worker.py` + `scripts/worker.sh`; recovery interval ≤ lease.
+- `app/ratelimit.py` (+ settings, 429 with Retry-After via `ApiError(headers=)`), applied to session, uploads (reference,
+  sample, attempt), analysis/subject, media-link endpoints; pruned by the worker.
+- `app/observability.py`, request middleware metrics + masked media path + `upload_accepted/rejected`, uvicorn access
+  log disabled, job stage/total timings, `app/api/ops.py` (`/api/ops/metrics`), `/api/health/ready`.
+- Tests: `test_isolation.py`, `test_durable_worker.py`, `test_ratelimit.py`, `test_observability.py`, Postgres
+  migration check. CI: `backend-postgres` (full suite on postgres:16) and `smoke-production-layout`.
+
+Commands and results:
+- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy` → clean.
+- `uv run pytest` (SQLite) → 303 passed, 1 skipped (Postgres-only) in 11 min.
+- `TEST_DATABASE_URL=postgresql://postgres@localhost:5432/adt_full uv run pytest` (local PostgreSQL 16) → 304 passed.
+- Production layout (Postgres, API external + `scripts/worker.sh` + `npm start`): `scripts/smoke.sh` → SMOKE OK;
+  worker SIGTERM → LIMITED, restart → READY; `node scripts/e2e/{progress,practice,feedback,choose-dancer}.cjs` → all OK;
+  API log has no `/api/media/<token>` value.
+- Dev layout (SQLite, thread worker): `scripts/smoke.sh` → SMOKE OK; `teacher-mode.cjs` → OK.
+- Frontend unchanged this session.
+
+Next: Outcome 10 part 2 — Supabase auth (JWT verification, `AUTH_MODE=supabase`) + RLS policies tested on local
+Postgres, private S3-compatible storage adapter (Supabase Storage S3 endpoint) tested against MinIO in CI.

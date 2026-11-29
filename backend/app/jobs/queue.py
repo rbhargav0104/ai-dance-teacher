@@ -1,8 +1,9 @@
 """Durable job records: idempotent creation, atomic claiming, heartbeats, recovery (spec 24).
 
-Claiming is a conditional UPDATE (`... WHERE id = ? AND status = 'queued'`), so two workers can
-never both win the same job, on SQLite or PostgreSQL. (Outcome 10 adds `FOR UPDATE SKIP LOCKED`
-selection for many concurrent Postgres workers.)
+Claiming on PostgreSQL selects the oldest queued row with `FOR UPDATE SKIP LOCKED` and marks it
+running in the same transaction, so any number of worker processes each get a different job and
+never block on each other. SQLite (development, one worker) uses a conditional UPDATE
+(`... WHERE id = ? AND status = 'queued'`), which also can never hand one job to two workers.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -168,7 +169,46 @@ def _targets(db: Session, job_id: str) -> tuple[str | None, str | None]:
     return project_id, None
 
 
+def _claim_values(worker_id: str) -> dict[str, object]:
+    now = utcnow()
+    return {
+        "status": "running",
+        "worker_id": worker_id,
+        "locked_at": now,
+        "heartbeat_at": now,
+        "started_at": now,
+        "attempts": AnalysisJob.attempts + 1,
+        "updated_at": now,
+    }
+
+
 def claim_next(db: Session, worker_id: str) -> str | None:
+    if db.get_bind().dialect.name == "postgresql":
+        return _claim_next_skip_locked(db, worker_id)
+    return _claim_next_conditional(db, worker_id)
+
+
+def _claim_next_skip_locked(db: Session, worker_id: str) -> str | None:
+    job_id = db.scalar(
+        select(AnalysisJob.id)
+        .where(AnalysisJob.status == "queued")
+        .order_by(AnalysisJob.created_at, AnalysisJob.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if job_id is None:
+        db.rollback()
+        return None
+    res = db.execute(
+        update(AnalysisJob)
+        .where(AnalysisJob.id == job_id, AnalysisJob.status == "queued")
+        .values(**_claim_values(worker_id))
+    )
+    db.commit()
+    return job_id if res.rowcount == 1 else None
+
+
+def _claim_next_conditional(db: Session, worker_id: str) -> str | None:
     candidates = db.scalars(
         select(AnalysisJob.id)
         .where(AnalysisJob.status == "queued")
@@ -176,19 +216,10 @@ def claim_next(db: Session, worker_id: str) -> str | None:
         .limit(5)
     ).all()
     for job_id in candidates:
-        now = utcnow()
         res = db.execute(
             update(AnalysisJob)
             .where(AnalysisJob.id == job_id, AnalysisJob.status == "queued")
-            .values(
-                status="running",
-                worker_id=worker_id,
-                locked_at=now,
-                heartbeat_at=now,
-                started_at=now,
-                attempts=AnalysisJob.attempts + 1,
-                updated_at=now,
-            )
+            .values(**_claim_values(worker_id))
         )
         db.commit()
         if res.rowcount == 1:
@@ -297,14 +328,61 @@ def finish(
     db.commit()
 
 
-def requeue(db: Session, job_id: str, worker_id: str, message: str) -> None:
+def requeue(
+    db: Session, job_id: str, worker_id: str, message: str, *, refund_attempt: bool = False
+) -> bool:
+    """Put a job this worker holds back in the queue. `refund_attempt` is for a planned
+    shutdown (deploy/restart): the interruption was ours, so it must not use up one of the
+    job's automatic attempts. Returns False if the job is no longer this worker's."""
     now = utcnow()
-    db.execute(
+    values: dict[str, object] = {
+        "status": "queued",
+        "worker_id": None,
+        "locked_at": None,
+        "stage": "queued",
+        "message": message,
+        "updated_at": now,
+    }
+    if refund_attempt:
+        values["attempts"] = case((AnalysisJob.attempts > 0, AnalysisJob.attempts - 1), else_=0)
+    res = db.execute(
         update(AnalysisJob)
-        .where(AnalysisJob.id == job_id, AnalysisJob.worker_id == worker_id)
-        .values(status="queued", worker_id=None, locked_at=None, message=message, updated_at=now)
+        .where(
+            AnalysisJob.id == job_id,
+            AnalysisJob.worker_id == worker_id,
+            AnalysisJob.status == "running",
+        )
+        .values(**values)
+    )
+    if res.rowcount != 1:
+        db.rollback()
+        return False
+    project_id, practice_id = _targets(db, job_id)
+    target = DanceProject if project_id else PracticeSession if practice_id else None
+    if target is not None:
+        db.execute(
+            update(target)
+            .where(target.id == (project_id or practice_id))
+            .values(status="queued", updated_at=now)
+        )
+    db.commit()
+    return True
+
+
+def renew_lease(db: Session, job_id: str, worker_id: str) -> bool:
+    """Keep a running job's lease alive while a long stage is busy (no progress callback)."""
+    now = utcnow()
+    res = db.execute(
+        update(AnalysisJob)
+        .where(
+            AnalysisJob.id == job_id,
+            AnalysisJob.worker_id == worker_id,
+            AnalysisJob.status == "running",
+        )
+        .values(heartbeat_at=now)
     )
     db.commit()
+    return res.rowcount == 1
 
 
 def recover(db: Session, *, lease_seconds: float, max_attempts: int) -> int:
@@ -326,6 +404,7 @@ def recover(db: Session, *, lease_seconds: float, max_attempts: int) -> int:
         else:
             project = db.get(DanceProject, job.project_id) if job.project_id else None
         if job.attempts >= max_attempts:
+            log.warning("job_failed_interrupted", extra={"job_id": job.id, "attempt": job.attempts})
             job.status = "failed"
             job.error_code = "interrupted"
             job.retryable = True
@@ -337,7 +416,10 @@ def recover(db: Session, *, lease_seconds: float, max_attempts: int) -> int:
                 project.error_message = job.message
                 project.progress = 0.0
         else:
-            log.warning("job_requeued_after_lapse", extra={"job_id": job.id})
+            log.warning(
+                "job_requeued_after_lapse",
+                extra={"job_id": job.id, "attempt": job.attempts, "worker_id": job.worker_id},
+            )
             job.status = "queued"
             job.worker_id = None
             job.locked_at = None

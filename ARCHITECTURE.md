@@ -36,18 +36,33 @@ Browser ──/api/*──▶ Next.js (frontend, :3000) ──rewrite──▶ F
   smoothing, aspect correction, hip-root/torso-scale normalization, angles, travel, velocity, labelled estimates)
   → `pose/quality.assess` (coverage / multi-person / cropped-body gates) → one `reference_pose_frames` row per
   analysed frame. Failed gates still store frames so the debugger can show *why*.
-- **Jobs** — `app/jobs/queue.py` (idempotent enqueue, conditional-UPDATE claim, heartbeat lease, recovery with
-  max attempts, stuck-project repair) and `app/jobs/worker.py` (in-process thread when `WORKER_MODE=thread`).
+- **Jobs** — `app/jobs/queue.py` (idempotent enqueue; claim = `SELECT … FOR UPDATE SKIP LOCKED` + mark running on
+  PostgreSQL, conditional UPDATE on SQLite; heartbeat lease; recovery with max attempts; stuck-project repair;
+  hand-back with attempt refund) and `app/jobs/worker.py` (in-process thread when `WORKER_MODE=thread`; dedicated
+  process `python -m app.jobs.run_worker` / `scripts/worker.sh` with `WORKER_MODE=external`). A side thread renews
+  the job lease during long stages (stops after `ANALYSIS_TIMEOUT_SECONDS` so a hung job is recovered). Workers
+  record presence in `worker_heartbeats`; in external mode the API is READY only while a worker with a passing
+  pose-runtime self-test reported within 30 s. SIGTERM → no new claims, the running job goes back to the queue at
+  its next progress step without using an attempt; SIGKILL → the lease lapses and the next worker re-runs it (frames
+  are replaced in one transaction, so nothing is duplicated).
+- **Rate limits** — `app/ratelimit.py`: fixed windows in `rate_limit_counters` (one atomic upsert per hit, shared by
+  every API process): sessions per client IP, uploads / analyses / signed links per user → 429 + `Retry-After`.
+  `X-Forwarded-For` is used only behind `TRUSTED_PROXY_HOPS` proxies. A failing counter store allows the request.
+- **Observability** — JSON logs with `request_id` (accepted from `X-Request-ID`) and `job_id`; route templates, never
+  ids, tokens or signed links (`/api/media/<token>`); `upload_accepted/rejected` with reason; `job_stage` durations,
+  `job_succeeded` frames/fps; `app/observability.py` counters/summaries; `GET /api/ops/metrics` (OPS_TOKEN) = API
+  process metrics + queue/worker facts from the DB; `/api/health/ready` for platform health checks.
 
 ## Planned (by outcome)
 
 - Outcomes 3–9: segmentation, Teacher Mode, learner capture, normalization + bounded DTW, versioned scoring,
   feedback, report/dashboard — pure math in isolated `app/<domain>` modules with deterministic unit tests.
-- Outcome 10: Postgres + durable worker (`FOR UPDATE SKIP LOCKED`), Supabase auth/storage adapters, rate limits.
+- Outcome 10 (rest): Supabase auth (JWT) + RLS policies, private S3-compatible storage adapter (Supabase Storage's
+  S3 endpoint; MinIO in CI).
 - Outcome 11: Codespaces devcontainer + docker compose, Playwright E2E with a fake webcam.
 
 ## Development job model
 
-Development runs **one** API process with the worker as a background thread (SQLite). Claims are conditional
-UPDATEs, so even two processes can't run the same job; Outcome 10 adds a dedicated worker process and Postgres
-`FOR UPDATE SKIP LOCKED`.
+Development runs **one** API process with the worker as a background thread (SQLite). Production runs the API with
+`WORKER_MODE=external` plus one or more `run_worker` processes on PostgreSQL. CI runs the whole backend suite on both
+databases and boots the production layout (Postgres + API + separate worker + web) for the smoke test.

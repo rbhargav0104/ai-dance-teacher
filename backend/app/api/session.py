@@ -16,6 +16,7 @@ from app.db.base import new_id
 from app.db.session import get_db
 from app.errors import ApiError
 from app.models import User
+from app.ratelimit import per_ip
 
 router = APIRouter(tags=["session"])
 
@@ -41,7 +42,12 @@ DEFAULT_PREFERENCES: dict[str, Any] = {
 }
 
 
-@router.post("/api/session", response_model=SessionResponse, status_code=201)
+@router.post(
+    "/api/session",
+    response_model=SessionResponse,
+    status_code=201,
+    dependencies=[Depends(per_ip("session"))],
+)
 def create_session(
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],

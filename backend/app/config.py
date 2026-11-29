@@ -62,12 +62,24 @@ class Settings(BaseSettings):
     analysis_timeout_seconds: float = 900.0
     # thread: in-process background worker (development, one API process).
     # manual: jobs run only when code calls Worker.run_once() (tests).
+    # external: dedicated worker processes (`python -m app.jobs.run_worker`, production);
+    #   READY only while one has reported in within the last 30 s.
     # off: no worker; analysis is reported unavailable (LIMITED).
-    worker_mode: Literal["thread", "manual", "off"] = "thread"
+    worker_mode: Literal["thread", "manual", "external", "off"] = "thread"
     job_lease_seconds: float = 90.0
     worker_poll_seconds: float = 1.0
     fixtures_dir: Path = REPO_ROOT / "fixtures"
     session_ttl_seconds: int = 60 * 60 * 24 * 7
+    # Rate limits (spec 26), shared across API processes via the database.
+    rate_limits_enabled: bool = True
+    rate_limit_sessions_per_10_min: int = 120  # per client IP
+    rate_limit_uploads_per_hour: int = 60  # per user: references + attempts
+    rate_limit_analyses_per_hour: int = 120  # per user: analysis / re-analysis / subject choice
+    rate_limit_media_links_per_10_min: int = 1200  # per user: signed video/image links
+    # Proxies in front of the API that append to X-Forwarded-For (Railway: 1). 0 = ignore it.
+    trusted_proxy_hops: int = 0
+    # Bearer token for GET /api/ops/metrics. Empty: open in development, absent in production.
+    ops_token: str = ""
 
     supabase_url: str = ""
     supabase_anon_key: str = ""
@@ -92,8 +104,13 @@ class Settings(BaseSettings):
 
     @property
     def resolved_database_url(self) -> str:
-        if self.database_url:
-            return self.database_url
+        url = self.database_url
+        if url:
+            # Railway/Supabase hand out postgres:// or postgresql:// URLs; use the psycopg 3 driver.
+            for prefix in ("postgres://", "postgresql://"):
+                if url.startswith(prefix):
+                    return "postgresql+psycopg://" + url.removeprefix(prefix)
+            return url
         return f"sqlite:///{(self.data_dir / 'app.db').as_posix()}"
 
     @property

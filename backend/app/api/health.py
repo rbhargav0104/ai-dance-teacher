@@ -163,3 +163,17 @@ def health(
 def live() -> dict[str, str]:
     """Liveness for platform health checks: the process is up and serving."""
     return {"status": "alive"}
+
+
+@router.get("/api/health/ready", include_in_schema=False)
+def ready(response: Response) -> dict[str, str]:
+    """Readiness for platform health checks: database migrated and private storage reachable.
+    (Movement analysis may still be LIMITED; that is reported by /api/health, not a restart.)"""
+    response.headers["Cache-Control"] = "no-store"
+    if not database_ok() or schema_revision() is None:
+        response.status_code = 503
+        return {"status": "database_unavailable"}
+    if not _storage_ok():
+        response.status_code = 503
+        return {"status": "storage_unavailable"}
+    return {"status": "ready"}

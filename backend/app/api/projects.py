@@ -22,6 +22,7 @@ from app.media.signing import MEDIA_TOKEN_TTL_SECONDS, MediaGrant, sign_media
 from app.media.upload import MULTIPART_OVERHEAD_BYTES, receive_upload
 from app.models import AnalysisJob, DanceProject, ReferencePoseFrame
 from app.pose import landmarks as LM
+from app.ratelimit import per_user
 from app.services.intake import (
     IntakeRequest,
     clean_filename,
@@ -205,7 +206,12 @@ def _reject(exc: MediaRejected) -> ApiError:
     return ApiError(exc.status_code, exc.code, exc.message)
 
 
-@router.post("/api/projects", response_model=ProjectOut, status_code=201)
+@router.post(
+    "/api/projects",
+    response_model=ProjectOut,
+    status_code=201,
+    dependencies=[Depends(per_user("upload"))],
+)
 async def create_project(
     request: Request,
     response: Response,
@@ -277,7 +283,12 @@ def list_samples(settings: Annotated[Settings, Depends(get_settings)]) -> list[S
     ]
 
 
-@router.post("/api/projects/sample", response_model=ProjectOut, status_code=201)
+@router.post(
+    "/api/projects/sample",
+    response_model=ProjectOut,
+    status_code=201,
+    dependencies=[Depends(per_user("upload"))],
+)
 def create_sample_project(
     body: SampleRequest,
     response: Response,
@@ -356,7 +367,11 @@ def remove_project(
     return Response(status_code=204)
 
 
-@router.get("/api/projects/{project_id}/media/{kind}", response_model=MediaUrl)
+@router.get(
+    "/api/projects/{project_id}/media/{kind}",
+    response_model=MediaUrl,
+    dependencies=[Depends(per_user("media"))],
+)
 def project_media_url(
     project_id: str,
     kind: MediaKind,
@@ -395,7 +410,12 @@ class AnalysisRequest(BaseModel):
     rerun: bool = False
 
 
-@router.post("/api/projects/{project_id}/analysis", response_model=JobOut, status_code=202)
+@router.post(
+    "/api/projects/{project_id}/analysis",
+    response_model=JobOut,
+    status_code=202,
+    dependencies=[Depends(per_user("analysis"))],
+)
 def start_analysis(
     project_id: str,
     user: CurrentUser,

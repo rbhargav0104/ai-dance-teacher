@@ -294,6 +294,32 @@ class AnalysisJob(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
 
+class WorkerHeartbeat(Base):
+    """One row per live analysis-worker process (dedicated worker in production)."""
+
+    __tablename__ = "worker_heartbeats"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    hostname: Mapped[str] = mapped_column(String(128))
+    pid: Mapped[int] = mapped_column(Integer)
+    version: Mapped[str] = mapped_column(String(32))
+    runtime_ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    current_job_id: Mapped[str | None] = mapped_column(String(32))
+    stopping: Mapped[bool] = mapped_column(Boolean, default=False)
+    started_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+
+
+class RateLimitCounter(Base):
+    """Fixed-window request counters shared by every API process (spec 26)."""
+
+    __tablename__ = "rate_limit_counters"
+
+    bucket: Mapped[str] = mapped_column(String(160), primary_key=True)
+    window_start: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
 __all__ = [
     "AnalysisJob",
     "DanceProject",
@@ -301,8 +327,10 @@ __all__ = [
     "FeedbackItem",
     "PerformanceScore",
     "PracticeSession",
+    "RateLimitCounter",
     "ReferencePoseFrame",
     "ReferenceVideo",
     "User",
     "UserPoseFrame",
+    "WorkerHeartbeat",
 ]

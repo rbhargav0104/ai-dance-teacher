@@ -158,3 +158,21 @@ Append new entries at the bottom. Format: date — decision — reason.
 - 2026-11-29 — Next 16 `cacheComponents` keeps visited routes mounted (hidden) and restores their state; pages that
   navigate away after an action must reset that state themselves (practice page does now). E2E checks select
   `:visible` elements for the same reason.
+- 2026-11-30 — Outcome 10 durable jobs: PostgreSQL claims use `SELECT … FOR UPDATE SKIP LOCKED LIMIT 1` + UPDATE in one
+  transaction; SQLite keeps the conditional UPDATE. Production = API with `WORKER_MODE=external` + dedicated
+  `python -m app.jobs.run_worker` processes (same image). A planned stop (SIGTERM) hands the running job back with
+  its attempt refunded (deploys must not burn the 3 automatic attempts); a crash (SIGKILL) is recovered via the lapsed
+  lease and counts as an attempt. Lease renewal runs on a side thread but stops after the analysis timeout, so a hung
+  job is still recovered.
+- 2026-11-30 — External-mode readiness comes from `worker_heartbeats` (fresh within 30 s, not stopping, own pose
+  self-test passed). Without a live worker the API is LIMITED and refuses analysis with 503 rather than queueing work
+  nobody will run. A crashed worker's row ages out after 30 s (it can't remove itself), so READY may lag a crash by up
+  to 30 s; the queued job is then picked up when a worker returns.
+- 2026-11-30 — Rate limits are DB-backed fixed windows (not in-memory) so they hold across API restarts and
+  instances; defaults are generous (sessions 120/10 min/IP, uploads 60/h, analyses 120/h, signed links 1200/10 min per
+  user). If the counter store fails, requests are allowed (logged): the limiter must not become an outage.
+- 2026-11-30 — Signed media tokens were appearing in request logs (`path` = `/api/media/<token>`); request logs now
+  record the route template and mask that path. `/api/ops/metrics` needs `OPS_TOKEN`; without one it is open only
+  outside production.
+- 2026-11-30 — `practice_sessions.media_removed_at` (0008) made timezone-aware in 0009 so PostgreSQL schema exactly
+  matches the models (autogenerate diff = [] on both databases).

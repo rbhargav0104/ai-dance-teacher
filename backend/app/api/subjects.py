@@ -26,6 +26,7 @@ from app.jobs.queue import (
     enqueue_reference_analysis,
     latest_practice_job,
 )
+from app.ratelimit import per_user
 from app.services.practice import owned_practice
 from app.services.subjects import SubjectChoiceIn, same_choice, with_choice
 
@@ -36,7 +37,12 @@ _SAVED_BUT_LIMITED = (
 )
 
 
-@router.post("/api/projects/{project_id}/subject", response_model=JobOut, status_code=202)
+@router.post(
+    "/api/projects/{project_id}/subject",
+    response_model=JobOut,
+    status_code=202,
+    dependencies=[Depends(per_user("analysis"))],
+)
 def choose_reference_subject(
     project_id: str,
     body: SubjectChoiceIn,
@@ -72,7 +78,12 @@ def choose_reference_subject(
     return job_out(job)
 
 
-@router.post("/api/practice-sessions/{session_id}/subject", response_model=JobOut, status_code=202)
+@router.post(
+    "/api/practice-sessions/{session_id}/subject",
+    response_model=JobOut,
+    status_code=202,
+    dependencies=[Depends(per_user("analysis"))],
+)
 def choose_practice_subject(
     session_id: str,
     body: SubjectChoiceIn,

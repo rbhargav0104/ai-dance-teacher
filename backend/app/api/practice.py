@@ -34,6 +34,7 @@ from app.media.signing import MEDIA_TOKEN_TTL_SECONDS, MediaGrant, sign_media
 from app.media.upload import MULTIPART_OVERHEAD_BYTES, receive_upload
 from app.models import DanceSegment, PracticeSession, UserPoseFrame
 from app.pose import landmarks as LM  # noqa: N812
+from app.ratelimit import per_user
 from app.services.alignment import get_alignment
 from app.services.intake import clean_filename, validate_idempotency_key
 from app.services.practice import (
@@ -163,7 +164,10 @@ def _bool_field(raw: str | None) -> bool:
 
 
 @router.post(
-    "/api/projects/{project_id}/practice-sessions", response_model=PracticeOut, status_code=201
+    "/api/projects/{project_id}/practice-sessions",
+    response_model=PracticeOut,
+    status_code=201,
+    dependencies=[Depends(per_user("upload"))],
 )
 async def create_practice(
     project_id: str,
@@ -282,7 +286,12 @@ class PracticeAnalysisRequest(BaseModel):
     rerun: bool = False
 
 
-@router.post("/api/practice-sessions/{session_id}/analysis", response_model=JobOut, status_code=202)
+@router.post(
+    "/api/practice-sessions/{session_id}/analysis",
+    response_model=JobOut,
+    status_code=202,
+    dependencies=[Depends(per_user("analysis"))],
+)
 def start_practice_analysis(
     session_id: str,
     user: CurrentUser,
@@ -413,7 +422,11 @@ def get_practice_report(
     )
 
 
-@router.get("/api/practice-sessions/{session_id}/media/{kind}", response_model=MediaUrl)
+@router.get(
+    "/api/practice-sessions/{session_id}/media/{kind}",
+    response_model=MediaUrl,
+    dependencies=[Depends(per_user("media"))],
+)
 def practice_media_url(
     session_id: str,
     kind: MediaKind,

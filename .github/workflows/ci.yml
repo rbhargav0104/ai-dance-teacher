@@ -43,6 +43,118 @@ jobs:
       - name: Pose runtime smoke
         run: uv run python -m app.pose.verify
 
+  backend-postgres:
+    # The whole backend suite again on PostgreSQL 16 (production database): migrations, SKIP LOCKED
+    # claiming, real worker processes killed/restarted mid-job, isolation, rate limits, golden tests.
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: adt
+          POSTGRES_PASSWORD: adt-ci-only
+          POSTGRES_DB: adt_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U adt" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://adt:adt-ci-only@localhost:5432/adt_test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install system packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libegl1 libgles2 libgl1
+      - name: Install dependencies
+        run: uv sync --extra vision --locked
+      - name: Cache pose model
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: pose-model-4eaa5eb7a983
+      - name: Download pose model (SHA-256 pinned)
+        working-directory: .
+        run: scripts/download_model.sh
+      - name: Tests on PostgreSQL
+        run: uv run pytest -v
+
+  smoke-production-layout:
+    # Production layout: PostgreSQL, API with WORKER_MODE=external, a separate worker process.
+    needs: [backend-postgres, frontend]
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: adt
+          POSTGRES_PASSWORD: adt-ci-only
+          POSTGRES_DB: adt
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U adt" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://adt:adt-ci-only@localhost:5432/adt
+      WORKER_MODE: external
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install system packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libegl1 libgles2 libgl1
+      - name: Cache pose model
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: pose-model-4eaa5eb7a983
+      - name: Install
+        run: |
+          cp .env.example .env
+          scripts/download_model.sh
+          (cd backend && uv sync --extra vision --locked)
+          (cd frontend && npm ci && npm run build)
+      - name: Migrate and start API, worker and web
+        run: |
+          (cd backend && uv run alembic upgrade head)
+          (cd backend && nohup uv run uvicorn app.main:app --port 8000 > ../api.log 2>&1 &)
+          (nohup scripts/worker.sh > worker.log 2>&1 &)
+          (cd frontend && nohup npm start > ../web.log 2>&1 &)
+          for i in $(seq 1 90); do
+            s="$(curl -fsS http://localhost:8000/api/health 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])' 2>/dev/null || true)"
+            [[ "$s" == "ready" ]] && curl -fsS http://localhost:3000/ >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://localhost:8000/api/health
+      - name: Smoke (real analysis by the separate worker)
+        run: scripts/smoke.sh
+      - name: Worker stop → LIMITED; restart → READY
+        run: |
+          pkill -TERM -f "app.jobs.run_worker"
+          for i in $(seq 1 30); do pgrep -f "app.jobs.run_worker" >/dev/null || break; sleep 1; done
+          curl -fsS http://localhost:8000/api/health | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d["message"]); assert d["status"]=="limited"'
+          (nohup scripts/worker.sh >> worker.log 2>&1 &)
+          for i in $(seq 1 60); do
+            s="$(curl -fsS http://localhost:8000/api/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')"
+            [[ "$s" == "ready" ]] && break
+            sleep 1
+          done
+          [[ "$s" == "ready" ]]
+          curl -fsS http://localhost:8000/api/ops/metrics | python3 -c 'import json,sys; d=json.load(sys.stdin)["queue"]; print(d); assert any(w["live"] for w in d["workers"])'
+      - name: Logs on failure
+        if: failure()
+        run: tail -n 100 api.log worker.log web.log || true
+
   frontend:
     runs-on: ubuntu-24.04
     defaults:

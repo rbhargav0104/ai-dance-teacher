@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 
-from tests.conftest import BACKEND
+from tests.conftest import BACKEND, on_postgres
 
 EXPECTED_TABLES = {
     "users",
@@ -88,3 +89,22 @@ def test_project_delete_cascades(tmp_path: Path) -> None:
         db.commit()
         for table in ("reference_videos", "dance_segments", "analysis_jobs"):
             assert db.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar() == 0  # noqa: S608
+
+
+@pytest.mark.skipif(not on_postgres(), reason="PostgreSQL run only (TEST_DATABASE_URL)")
+def test_postgres_migrations_match_models_and_downgrade_cleanly(migrated: Path) -> None:
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    from app.config import get_settings
+    from app.db.base import Base
+
+    url = get_settings().resolved_database_url
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+    assert diff == []
+    assert EXPECTED_TABLES <= set(inspect(engine).get_table_names())
+    command.downgrade(_cfg(url), "base")
+    assert set(inspect(engine).get_table_names()) <= {"alembic_version"}
+    command.upgrade(_cfg(url), "head")
