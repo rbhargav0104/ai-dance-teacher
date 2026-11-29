@@ -253,13 +253,6 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
 - *All rejection fixtures leave no residue*: `test_rejections_leave_no_residue` × 11 (txt, wrong/no extension, corrupt bytes, truncated file, audio-only, image-in-mp4, empty, 64×64, 0.4 s, 25 s over a 20 s limit) + oversize-while-streaming, declared Content-Length over limit, missing file, two files, unauthenticated, FFprobe timeout, DB failure mid-persist — each asserts no project/reference/job row, no stored object, no temp file.
 - *Refresh preserves project/job state*: `test_list_get_refresh_and_delete_cascade` reads the project + intake job from a fresh app instance; Playwright flow reloads `/studio` and the library shows the uploads.
 
-## How Bhargav can test what exists (no setup needed beyond what's below)
-
-Nothing new to click this session — Outcome 10 is server infrastructure. It is proven by CI (green on `main`): the
-`backend-postgres` and `smoke-production-layout` jobs on the Actions tab boot the production layout (PostgreSQL +
-private S3 storage + separate analysis worker) and analyse a real dance end to end. The one-click Codespaces test
-environment arrives with Outcome 11 (planned Dec 3).
-
 ## What exists today
 
 - **Durable infrastructure (Outcome 10)**: `AUTH_MODE=supabase` (JWKS-verified access tokens), RLS on PostgreSQL,
@@ -488,7 +481,12 @@ environment arrives with Outcome 11 (planned Dec 3).
   on 2 clips + variants only; recalibrate with more fixtures (Outcome 7).
 - Joint angles are 2-D (image plane); world landmarks are stored but not yet used. Yaw is experimental and labelled so.
 - Library cards don't show the new poster thumbnail yet (Outcome 3 thumbnails).
-- No rate limiting yet (Outcome 10).
+- Outcome 10 not yet checked against a real Supabase project (none exists; owner supplies no accounts): auth is tested
+  with real JWKS-signed tokens, RLS with a Supabase-style `auth.uid()` on Postgres 16, storage on moto's S3 server (CI
+  couldn't pull the pinned MinIO image). The browser has no Supabase sign-in screen yet (`AUTH_MODE=supabase` needs it
+  before a deployment; planned next session).
+- After a worker *crash* the API may say READY for up to 30 s (the dead worker's presence row ages out); jobs queued in
+  that window wait for the next worker. Rate-limit and metrics counters are per database / per process respectively.
 - Next's proxy buffers upload bodies in memory (limit raised to MAX_UPLOAD_MB+1). Fine for one user in dev/Codespaces;
   production should send uploads straight to the API or to signed storage uploads (Outcome 10/11).
 - Originals in codecs browsers can't play (e.g. HEVC .mov) play from the canonical copy once analysed; before analysis they show a message.
@@ -507,7 +505,9 @@ _None. The owner only tests. Sessions source every asset themselves (see `docs/S
 
 ## How Bhargav can test right now
 
-The one-click Codespaces path lands on Dec 3. Until then:
+The one-click Codespaces path lands on Dec 3. Until then (Outcome 10 is server infrastructure — its proof is the
+`backend-postgres` and `smoke-production-layout` CI jobs, which boot PostgreSQL + private S3 storage + a separate
+analysis worker and analyse a real dance end to end):
 1. Open the repo's **Actions** tab → latest **CI** run. The *smoke* job runs the Teacher Mode and Practice browser checks;
    download the **teacher-mode-screenshots** artifact (practice screenshots are in its `practice/` folder).
 2. Optional, on a machine with Node 20+, [uv](https://docs.astral.sh/uv/) and ffmpeg (Linux also: `libegl1 libgles2 libgl1`):
