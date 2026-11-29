@@ -373,7 +373,12 @@ Delivered:
   now scored by the worker (stored report → `cached: true`), migration head 0008.
 
 Commands and results:
-- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy` → clean; `uv run pytest -q` → see below.
+- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q` → clean;
+  286 passed (incl. real-footage `test_progress_api.py`).
 - `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean; 120 passed.
 - Built web + API (READY): `node scripts/e2e/progress.cjs` → PROGRESS CHECK OK; `feedback.cjs`, `practice.cjs`,
   `choose-dancer.cjs`, `teacher-mode.cjs` → OK; `scripts/smoke.sh` → SMOKE OK.
+- CI run 46245081670 (3e70928) on `build` → **red** in the smoke job only (backend + frontend green, incl. the
+  real-footage progress test on the runner): `practice.cjs` read the recording clock 4.2 s after a screenshot that is slow
+  on the runner and saw 0:06 instead of 0:04–0:05 — a wall-clock assumption in the check, not a product fault. The check
+  now compares the clock with the real elapsed time (±1 s). Local: PRACTICE CHECK OK. `main` untouched until green.

@@ -101,13 +101,18 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
     await page.getByText('3', { exact: true }).waitFor({ timeout: 3000 });
     check(true, 'countdown shows 3-2-1');
     await page.locator('[data-phase="recording"]').waitFor({ timeout: 6000 });
+    const recStart = Date.now();
     await page.waitForTimeout(800);
     const guidePlaying = await page.getByTestId('reference-guide').evaluate((v) => !v.paused && v.currentTime > 0);
     check(guidePlaying, 'reference guide plays alongside the recording');
     await shot(page, 'practice-recording-desktop.png');
     await page.waitForTimeout(4200);
     const clock = await page.getByTestId('rec-clock').innerText();
-    check(/REC 0:0[45]/.test(clock), `elapsed clock "${clock}"`);
+    // The screenshot above can take seconds on a slow runner: compare with the real elapsed time.
+    const elapsed = (Date.now() - recStart) / 1000;
+    const clockMatch = /REC 0:(\d\d)/.exec(clock);
+    const clockS = clockMatch ? Number(clockMatch[1]) : -1;
+    check(clockS >= Math.floor(elapsed) - 1 && clockS <= Math.ceil(elapsed) + 1, `elapsed clock "${clock}" (≈${elapsed.toFixed(1)} s since recording began)`);
     await page.getByTestId('stop').click();
     await page.locator('[data-phase="review"]').waitFor({ timeout: 10000 });
     const take = await page.getByTestId('take-preview').evaluate((v) => new Promise((res) => {
