@@ -78,6 +78,7 @@ class Worker:
         if now - self._last_recover > 30 or self._last_recover == 0.0:
             self._last_recover = now
             self.recover()
+            self._retention()
         with get_sessionmaker()() as db:
             job_id = queue.claim_next(db, self.worker_id)
         if job_id is None:
@@ -133,6 +134,8 @@ class Worker:
                     project_status="analyzed",
                 )
                 log.info("job_succeeded", extra={"job_id": job_id, "frames": frames})
+                if practice_id is not None:
+                    self._score_attempt(practice_id)
             except queue.JobLost:
                 db.rollback()
                 self._cleanup_if_deleted(project_id, owner_id, practice_id)
@@ -175,6 +178,31 @@ class Worker:
                         "Analysis failed unexpectedly. You can try again.",
                         True,
                     )
+
+    def _score_attempt(self, practice_id: str) -> None:
+        """Score + coach-ready report right after analysis, so history and the dashboard
+        are complete without the learner opening every attempt. Best-effort: the report
+        endpoint computes the same thing on demand if this fails."""
+        try:
+            from app.services.scoring import get_report
+
+            with get_sessionmaker()() as db:
+                practice = db.get(PracticeSession, practice_id)
+                if practice is None or practice.status != "analyzed":
+                    return
+                get_report(db, practice)
+        except Exception as exc:  # ApiError (honest refusal) or unexpected; never fatal
+            db_note = getattr(exc, "code", type(exc).__name__)
+            log.info("auto_score_skipped", extra={"practice_id": practice_id, "reason": db_note})
+
+    def _retention(self) -> None:
+        try:
+            from app.services.progress import apply_retention_all
+
+            with get_sessionmaker()() as db:
+                apply_retention_all(db, get_storage())
+        except Exception:  # pragma: no cover - logged, retried on the next pass
+            log.exception("retention_pass_failed")
 
     def _safe_finish_failed(
         self, db: Session, job_id: str, code: str, message: str, retryable: bool

@@ -18,12 +18,15 @@ import {
   weightText,
   type ScoreTone,
 } from "@/lib/score";
-import type { ScoreReport } from "@/lib/types";
+import type { CoachSummary, ScoreReport } from "@/lib/types";
 
 const TONE_TEXT: Record<ScoreTone, string> = { lime: "text-lime", track: "text-track", amber: "text-amber", danger: "text-danger" };
 const TONE_BAR: Record<ScoreTone, string> = { lime: "bg-lime", track: "bg-track", amber: "bg-amber", danger: "bg-danger" };
 
-export type ReportLoad = { kind: "pending" } | { kind: "ok"; report: ScoreReport } | { kind: "error"; message: string };
+export type ReportLoad =
+  | { kind: "pending" }
+  | { kind: "ok"; report: ScoreReport; coach: CoachSummary | null }
+  | { kind: "error"; message: string };
 
 /** Loads the attempt's versioned report once (score + feedback share it). */
 export function usePracticeReport(attemptId: string): ReportLoad {
@@ -31,7 +34,7 @@ export function usePracticeReport(attemptId: string): ReportLoad {
   useEffect(() => {
     let cancelled = false;
     getPracticeReport(attemptId)
-      .then((r) => !cancelled && setLoad({ kind: "ok", report: r.report }))
+      .then((r) => !cancelled && setLoad({ kind: "ok", report: r.report, coach: r.coach ?? null }))
       .catch((err: unknown) => {
         if (cancelled) return;
         const message =

@@ -317,6 +317,8 @@ export interface PracticeSession {
   scored: boolean;
   /** Compact summary of that stored score; null until the report was computed or when stale. */
   score?: ScoreSummary | null;
+  /** Videos removed by the retention setting; scores and feedback remain (Outcome 9). */
+  media_removed?: boolean;
 }
 
 export interface ScoreSummary {
@@ -324,6 +326,7 @@ export interface ScoreSummary {
   overall: number | null;
   version: string | null;
   confidence: number | null;
+  components?: Partial<Record<ComponentKey, number | null>>;
 }
 
 export interface PracticeList {
@@ -493,6 +496,124 @@ export interface ScoreReportResponse {
   practice_id: string;
   cached: boolean;
   report: ScoreReport;
+  coach?: CoachSummary;
+}
+
+// --- Outcome 9: coach summary, progress, retention (backend app/pose/coach.py, services/progress.py)
+
+export interface CoachSectionRef {
+  id: string | null;
+  title: string | null;
+  start: number | null;
+  end: number | null;
+  score: number | null;
+}
+
+export interface PracticeNext {
+  segment_id: string | null;
+  title: string | null;
+  start?: number | null;
+  end?: number | null;
+  reason: "weakest_section" | "same_target" | "full_dance" | "retry" | "lowest_section_score" | "untried_section" | "next_unfinished_section" | string;
+  score?: number | null;
+  from_attempt?: string | null;
+}
+
+export interface CoachCompare {
+  previous_id: string;
+  previous_created_at: string | null;
+  previous_overall: number;
+  delta: number;
+  direction: "up" | "down" | "same";
+  components: Partial<Record<ComponentKey, number>>;
+  loose: boolean;
+}
+
+export interface CoachSummary {
+  version: string;
+  status: "ready" | "no_score";
+  headline: string;
+  sentences: string[];
+  tip?: string;
+  strongest_section: CoachSectionRef | null;
+  weakest_section: CoachSectionRef | null;
+  most_common: {
+    category: string;
+    body_part: string | null;
+    count: number;
+    item_id: string;
+    message: string | null;
+    learner_time: number | null;
+    label: string;
+  } | null;
+  areas: { component: ComponentKey; label: string; score: number; lost: number }[];
+  best_pose: { learner_t: number; ref_t: number | null } | null;
+  compare: CoachCompare | null;
+  practice_next: PracticeNext | null;
+}
+
+export interface HistoryEntry {
+  id: string;
+  created_at: string | null;
+  status: string;
+  segment_id: string | null;
+  target_title: string;
+  score_status: string | null;
+  overall: number | null;
+  components: Partial<Record<ComponentKey, number | null>> | null;
+  version: string | null;
+  media_removed: boolean;
+}
+
+export interface TargetProgress {
+  attempts: number;
+  scored: number;
+  latest: HistoryEntry | null;
+  best: HistoryEntry | null;
+  change_since_first: number | null;
+  change_since_previous: number | null;
+}
+
+export interface SectionProgress extends TargetProgress {
+  id: string;
+  title: string;
+  start: number;
+  end: number;
+  completed: boolean;
+}
+
+export interface DanceProgress {
+  project_id: string;
+  title: string;
+  status: string;
+  is_demo: boolean;
+  has_poster: boolean;
+  duration: number | null;
+  created_at: string | null;
+  sections_total: number;
+  sections_completed: number;
+  attempts_total: number;
+  scored_total: number;
+  last_practiced_at: string | null;
+  latest: HistoryEntry | null;
+  best: HistoryEntry | null;
+  full_dance: TargetProgress;
+  sections: SectionProgress[];
+  history: HistoryEntry[];
+  practice_next: PracticeNext | null;
+}
+
+export type Retention = "keep_until_deleted" | "30_days" | "7_days";
+
+export interface ProgressResponse {
+  dances: DanceProgress[];
+  totals: { dances: number; attempts: number; scored: number; sections_completed: number; sections_total: number };
+  retention: Retention;
+}
+
+export interface PreferencesResponse {
+  preferences: Record<string, unknown>;
+  videos_removed: number;
 }
 
 // --- Outcome 8: timestamped feedback (backend app/pose/feedback.py, "feedback-1") ---------

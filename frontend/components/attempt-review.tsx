@@ -34,6 +34,7 @@ import type { Alignment, FeedbackItem, PosesResponse, PracticeSession } from "@/
 
 import { ProgressRing } from "./analysis-status";
 import { FeedbackPanel, OverlayLegend } from "./feedback-panel";
+import { CoachPanel } from "./coach-panel";
 import { ScoreCard, usePracticeReport } from "./score-card";
 import { AttemptChip } from "./practice-studio";
 import { SkeletonOverlay } from "./skeleton-overlay";
@@ -154,6 +155,8 @@ export function AttemptReview() {
 
       {needsSubject ? (
         <div className="mt-8">{picker("stage")}</div>
+      ) : a.status === "analyzed" && a.media_removed ? (
+        <RemovedMediaReport attempt={a} />
       ) : a.status === "analyzed" ? (
         <SideBySide attempt={a} />
       ) : busy ? (
@@ -293,6 +296,23 @@ function RetryButton({ id, onDone, setNotice, label }: { id: string; onDone: () 
  * alignment path (Outcome 6), so a late start or a slower pace still shows matching moves;
  * "Same time" switches back to plain equal-time playback.
  */
+/** Videos removed by the retention setting: the stored score, coach summary and notes stay
+ * readable; replay is off because there is no video to play. */
+function RemovedMediaReport({ attempt }: { attempt: PracticeSession }) {
+  const report = usePracticeReport(attempt.id);
+  const noop = () => {};
+  return (
+    <div className="mt-8" data-testid="media-removed">
+      <p className="rounded-2xl border border-line bg-raised/60 px-5 py-4 text-sm text-ink" role="status">
+        This attempt&apos;s video was removed by your retention setting. Its score and coach notes are kept; replay isn&apos;t available.
+      </p>
+      <ScoreCard load={report} onSeek={noop} />
+      {report.kind === "ok" && report.coach && <CoachPanel coach={report.coach} projectId={attempt.project_id} onSeek={noop} />}
+      {report.kind === "ok" && report.report.feedback && <FeedbackPanel feedback={report.report.feedback} activeId={null} onReplay={noop} />}
+    </div>
+  );
+}
+
 function SideBySide({ attempt }: { attempt: PracticeSession }) {
   const refVideo = useRef<HTMLVideoElement | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
@@ -442,6 +462,15 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
     stopAt.current = Math.min(stop, length);
     void play();
   };
+  const seekMoment = async (lt: number) => {
+    pause();
+    stopAt.current = null;
+    setActiveItem(null);
+    await Promise.all([whenSeekable(learnerVideo), whenSeekable(refVideo)]);
+    seek(Math.max(0, lt - 1));
+    toStage();
+    void play();
+  };
   const colourBone = useCallback(
     (a: number, b: number, at: number) => (overlayFrames ? boneColor(overlayFrames, at, a, b) : null),
     [overlayFrames],
@@ -586,18 +615,11 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
         </div>
       )}
 
-      <ScoreCard
-        load={report}
-        onSeek={async (lt) => {
-          pause();
-          stopAt.current = null;
-          setActiveItem(null);
-          await Promise.all([whenSeekable(learnerVideo), whenSeekable(refVideo)]);
-          seek(Math.max(0, lt - 1));
-          toStage();
-          void play();
-        }}
-      />
+      <ScoreCard load={report} onSeek={(lt) => void seekMoment(lt)} />
+
+      {report.kind === "ok" && report.coach && (
+        <CoachPanel coach={report.coach} projectId={attempt.project_id} onSeek={(lt) => void seekMoment(lt)} />
+      )}
 
       {report.kind === "ok" && report.report.feedback && (
         <FeedbackPanel feedback={report.report.feedback} activeId={activeItem} onReplay={(it, freeze) => void replay(it, freeze)} />

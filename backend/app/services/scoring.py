@@ -32,9 +32,13 @@ def _sections(db: Session, practice: PracticeSession) -> list[dict[str, Any]]:
     """Sections for the per-section breakdown (full-dance attempts only)."""
     if practice.segment_id is not None:
         return []
+    return project_sections(db, practice.project_id)
+
+
+def project_sections(db: Session, project_id: str) -> list[dict[str, Any]]:
     rows = db.scalars(
         select(DanceSegment)
-        .where(DanceSegment.project_id == practice.project_id)
+        .where(DanceSegment.project_id == project_id)
         .order_by(DanceSegment.position)
     ).all()
     return [
@@ -56,20 +60,34 @@ def stored_score(db: Session, practice: PracticeSession) -> PerformanceScore | N
     ).first()
 
 
-def current_summary(db: Session, practice: PracticeSession) -> dict[str, Any] | None:
-    """Compact summary of a still-valid stored score (for lists), never computed here."""
+def valid_stored(
+    db: Session, practice: PracticeSession, sections: list[dict[str, Any]] | None = None
+) -> PerformanceScore | None:
+    """The stored score row while it still matches the attempt's analysis and sections."""
     row = stored_score(db, practice)
     if row is None or practice.alignment_key is None:
         return None
-    if (row.report or {}).get("key") != score_key(practice, _sections(db, practice)):
+    secs = _sections(db, practice) if sections is None else sections
+    if (row.report or {}).get("key") != score_key(practice, secs):
         return None
+    return row
+
+
+def summary_of(row: PerformanceScore) -> dict[str, Any]:
     rep = row.report or {}
     return {
         "status": rep.get("status"),
         "overall": row.overall,
         "version": row.scoring_version,
         "confidence": row.confidence,
+        "components": dict(row.components or {}),
     }
+
+
+def current_summary(db: Session, practice: PracticeSession) -> dict[str, Any] | None:
+    """Compact summary of a still-valid stored score (for lists), never computed here."""
+    row = valid_stored(db, practice)
+    return summary_of(row) if row is not None else None
 
 
 def get_report(db: Session, practice: PracticeSession) -> tuple[dict[str, Any], bool]:

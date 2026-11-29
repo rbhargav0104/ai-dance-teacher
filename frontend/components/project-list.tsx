@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { formatDuration, projectStatusLabel } from "@/lib/media";
-import type { Project } from "@/lib/types";
+import { practiceHref, practiceNextLabel } from "@/lib/progress";
+import type { DanceProgress, ProgressResponse, Project } from "@/lib/types";
+
+import { DanceCardProgress } from "./dance-progress";
 
 const TONE = {
   lime: "border-lime/40 text-lime",
@@ -27,11 +30,14 @@ export function ProjectList({
   projects,
   limit,
   onDelete,
+  progress = null,
 }: {
   projects: Project[];
   limit: number;
   onDelete: (project: Project) => Promise<void>;
+  progress?: ProgressResponse | null;
 }) {
+  const byId = new Map((progress?.dances ?? []).map((d) => [d.project_id, d]));
   if (projects.length === 0) {
     return (
       <p className="mt-6 rounded-2xl border border-line/70 px-5 py-6 text-muted">
@@ -46,14 +52,14 @@ export function ProjectList({
       </p>
       <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {projects.map((p) => (
-          <ProjectCard key={p.id} project={p} onDelete={onDelete} />
+          <ProjectCard key={p.id} project={p} onDelete={onDelete} progress={byId.get(p.id) ?? null} />
         ))}
       </ul>
     </div>
   );
 }
 
-function ProjectCard({ project, onDelete }: { project: Project; onDelete: (p: Project) => Promise<void> }) {
+function ProjectCard({ project, onDelete, progress }: { project: Project; onDelete: (p: Project) => Promise<void>; progress: DanceProgress | null }) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const ref = project.reference;
@@ -81,8 +87,18 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (p: Pr
             {formatDuration(ref.duration)} · {ref.width}×{ref.height} · {Math.round(ref.source_fps)} fps
           </p>
         )}
+        {progress && <DanceCardProgress p={progress} />}
       </Link>
       <div className="flex items-center justify-end gap-2 border-t border-line/70 px-4 py-3">
+        {!confirming && progress && project.status === "analyzed" && (
+          <Link
+            href={practiceHref(project.id, progress.practice_next)}
+            data-testid="dance-practice-next"
+            className="mr-auto min-w-0 truncate rounded-full px-1 py-1.5 text-sm font-semibold text-lime underline-offset-4 hover:underline"
+          >
+            {practiceNextLabel(progress.practice_next)} →
+          </Link>
+        )}
         {confirming ? (
           <>
             <span className="mr-auto text-sm text-muted">Delete video and data?</span>

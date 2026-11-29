@@ -351,3 +351,29 @@ results), Practice-weakest-section loop, history/latest/best/progress dashboard,
   **red** in the smoke job: `practice.cjs` timed out taking a full-page iPhone screenshot (the review page is taller now;
   software GL on the runner). Flaky evidence step, not a product failure — but it reached `main`. Fix: e2e screenshots
   get 90 s and are logged, not fatal, when they can't be taken (`practice.cjs`, `feedback.cjs`). Local: both OK.
+
+## Session 11 — 2026-11-29 13:43–14:40 IST (Outcome 9: report, repeat, dashboard)
+
+Start: repo already cloned with push access; `origin/main` = e061581 (green on `main`, run 46203144401). Outcome 8 gate
+re-checked: `feedback.cjs` → FEEDBACK CHECK OK and the golden feedback claims pass in the full suite.
+
+Delivered:
+- `backend/app/pose/coach.py` (`coach-1`): rule-based coach summary from the stored report + previous attempt at the same
+  target; `tests/test_coach.py` (12).
+- `backend/app/services/progress.py` + `app/api/progress.py`: `GET /api/progress`, `GET /api/projects/{id}/progress`,
+  `PATCH /api/me/preferences` (retention, validated), `DELETE /api/me`; report response gains `coach`; attempts gain
+  `media_removed`; media → 410 / re-analysis → 409 after retention; migration 0008 (`media_removed_at`).
+- Worker: scores each attempt right after analysis (best-effort; the report endpoint still computes on demand) and runs
+  the retention pass with its 30 s maintenance tick.
+- Frontend: `CoachPanel`, `ProjectProgressPanel` (practice page), dashboard totals + per-dance progress on library cards,
+  `PrivacyPanel` (retention + delete everything), media-removed attempt view, `lib/progress.ts` + `tests/progress.test.tsx`.
+- Fixed: Next's cacheComponents kept the practice page's "Uploading… 100%" state and old target when returning via a
+  link — it now resets after each upload and re-reads `?section=`.
+- `scripts/e2e/progress.cjs` + CI step; `tests/test_progress_api.py` (real footage). Existing tests updated: attempts are
+  now scored by the worker (stored report → `cached: true`), migration head 0008.
+
+Commands and results:
+- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy` → clean; `uv run pytest -q` → see below.
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean; 120 passed.
+- Built web + API (READY): `node scripts/e2e/progress.cjs` → PROGRESS CHECK OK; `feedback.cjs`, `practice.cjs`,
+  `choose-dancer.cjs`, `teacher-mode.cjs` → OK; `scripts/smoke.sh` → SMOKE OK.

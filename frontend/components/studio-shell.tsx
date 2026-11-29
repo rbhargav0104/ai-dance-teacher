@@ -3,9 +3,11 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { addSample, ApiError, deleteProject, listProjects, listSamples } from "@/lib/api";
-import type { HealthResponse, Project, Sample } from "@/lib/types";
+import { addSample, ApiError, deleteProject, getProgress, listProjects, listSamples } from "@/lib/api";
+import type { HealthResponse, ProgressResponse, Project, Sample } from "@/lib/types";
 
+import { ProgressTotals } from "./dance-progress";
+import { PrivacyPanel } from "./privacy-panel";
 import { ProjectList } from "./project-list";
 import { ReferenceUpload } from "./reference-upload";
 import { useStudioStatus } from "./studio-status";
@@ -20,13 +22,24 @@ export function StudioShell() {
   const [projects, setProjects] = useState<Load<{ projects: Project[]; limit: number }>>({ kind: "pending" });
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [progress, setProgress] = useState<ProgressResponse | null>(null);
+
+  const loadProgress = useCallback(async () => {
+    try {
+      setProgress(await getProgress());
+    } catch {
+      setProgress(null); // the library still works; progress is extra
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
       setProjects({ kind: "ok", data: await listProjects() });
     } catch (err) {
       setProjects({ kind: "error", message: err instanceof Error ? err.message : "Could not load your dances." });
     }
-  }, []);
+    await loadProgress();
+  }, [loadProgress]);
 
   useEffect(() => {
     if (!reachable) return;
@@ -36,6 +49,9 @@ export function StudioShell() {
       .catch((err: unknown) => {
         if (!cancelled) setProjects({ kind: "error", message: err instanceof Error ? err.message : "Could not load your dances." });
       });
+    getProgress()
+      .then((p) => !cancelled && setProgress(p))
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -121,9 +137,14 @@ export function StudioShell() {
                 </button>
               </Panel>
             ) : (
-              <ProjectList projects={projects.data.projects} limit={projects.data.limit} onDelete={onDelete} />
+              <>
+                {progress && <ProgressTotals data={progress} />}
+                <ProjectList projects={projects.data.projects} limit={projects.data.limit} onDelete={onDelete} progress={progress} />
+              </>
             )}
           </section>
+
+          {progress && <PrivacyPanel retention={progress.retention} onChanged={() => void refresh()} />}
 
           {health && <SystemCheck health={health} />}
         </>

@@ -21,6 +21,7 @@ import { formatClock, isPracticeBusy, practiceStatusLabel, recordingLimit } from
 import type { CaptureSource, PracticeSession, PracticeTarget, Project, Section } from "@/lib/types";
 
 import { CameraRecorder, type CameraTake } from "./camera-recorder";
+import { ProjectProgressPanel } from "./dance-progress";
 import { Panel } from "./studio-shell";
 import { useStudioStatus } from "./studio-status";
 
@@ -48,7 +49,17 @@ export function PracticeStudio() {
   const analysisOff = view.state === "LIMITED";
 
   const [load, setLoad] = useState<Load>({ kind: "pending" });
-  const [scope, setScope] = useState<string | null>(search.get("section"));
+  const sectionParam = search.get("section");
+  const [scope, setScope] = useState<string | null>(sectionParam);
+  // Next keeps this page's state when you navigate away and back (cacheComponents), so a new
+  // ?section= (e.g. "Practise weakest section" from a report) must re-select the target.
+  const [seenParam, setSeenParam] = useState<string | null>(sectionParam);
+  if (sectionParam !== seenParam) {
+    setSeenParam(sectionParam);
+    setScope(sectionParam);
+  }
+  // Bumped after each successful upload so the recorder/picker start clean next time.
+  const [takeKey, setTakeKey] = useState(0);
   const [mode, setMode] = useState<Mode>("camera");
   const [attempts, setAttempts] = useState<PracticeSession[] | null>(null);
   const [refSrc, setRefSrc] = useState<string | null>(null);
@@ -135,6 +146,9 @@ export function PracticeStudio() {
     handle.promise
       .then((attempt) => {
         pendingRef.current = null;
+        setProgress(null);
+        setTakeKey((k) => k + 1);
+        refreshAttempts();
         router.push(`/studio/practice/${attempt.id}`);
       })
       .catch((err: unknown) => {
@@ -249,7 +263,7 @@ export function PracticeStudio() {
 
           {mode === "camera" ? (
             <CameraRecorder
-              key={target.segment_id ?? "full"}
+              key={`${target.segment_id ?? "full"}-${takeKey}`}
               limitSeconds={limit}
               busy={uploading}
               onUse={onTake}
@@ -262,6 +276,7 @@ export function PracticeStudio() {
             />
           ) : (
             <AttemptFilePicker
+              key={takeKey}
               busy={uploading}
               maxDuration={maxDuration}
               onSubmit={(file, mirrored) => {
@@ -331,6 +346,13 @@ export function PracticeStudio() {
             }}
           />
         </aside>
+      </div>
+
+      <div className="mt-10">
+        <ProjectProgressPanel
+          projectId={id}
+          refreshKey={(attempts ?? []).map((a) => `${a.id}:${a.status}:${a.score?.overall ?? ""}`).join("|") + sections.map((s) => (s.completed ? "1" : "0")).join("")}
+        />
       </div>
     </Wrap>
   );

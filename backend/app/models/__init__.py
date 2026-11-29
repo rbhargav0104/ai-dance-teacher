@@ -201,6 +201,8 @@ class PracticeSession(Base):
     # Cached comparison alignment (migration 0006), valid only for `alignment_key`.
     alignment: Mapped[dict[str, Any] | None] = mapped_column(JsonType)
     alignment_key: Mapped[str | None] = mapped_column(String(255))
+    # Videos removed by the owner's retention setting (migration 0008); scores stay.
+    media_removed_at: Mapped[datetime | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime | None] = mapped_column(default=utcnow, onupdate=utcnow)
 

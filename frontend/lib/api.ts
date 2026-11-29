@@ -1,5 +1,9 @@
 import type {
   AlignmentResponse,
+  DanceProgress,
+  PreferencesResponse,
+  ProgressResponse,
+  Retention,
   ScoreReportResponse,
   ApiErrorBody,
   HealthResponse,
@@ -330,11 +334,30 @@ export const choosePracticeSubject = (id: string, person: number) =>
 export const getPracticePoses = (id: string) => authed<PosesResponse>(`${practicePath(id)}/poses`);
 export const getPracticeAlignment = (id: string) => authed<AlignmentResponse>(`${practicePath(id)}/alignment`);
 export const getPracticeReport = (id: string) => authed<ScoreReportResponse>(`${practicePath(id)}/report`);
+export const getProgress = () => authed<ProgressResponse>("/api/progress");
+export const getProjectProgress = (id: string) =>
+  authed<DanceProgress>(`/api/projects/${encodeURIComponent(id)}/progress`);
+export const setRetention = (retention: Retention) =>
+  authed<PreferencesResponse>("/api/me/preferences", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ retention }),
+  });
+/** Delete every dance, attempt, score and video of this browser's user. The next request
+ * starts a fresh, empty session (authed() re-creates one after the 401). */
+export async function deleteEverything(): Promise<void> {
+  await authed<void>("/api/me", { method: "DELETE" });
+  clearSession();
+}
+
+function clearSession(): void {
+  memoryToken = null;
+  writeToken(null);
+}
 export const getPracticeMedia = (id: string, kind: MediaKind = "canonical") =>
   authed<MediaUrl>(`${practicePath(id)}/media/${kind}`);
 
 /** Test hook. */
 export function __resetSessionForTests(): void {
-  memoryToken = null;
-  writeToken(null);
+  clearSession();
 }

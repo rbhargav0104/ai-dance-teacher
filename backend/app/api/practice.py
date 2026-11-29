@@ -48,6 +48,7 @@ from app.services.practice import (
     resolve_segment,
     target_duration,
 )
+from app.services.progress import coach_for
 from app.services.scoring import current_summary, get_report
 from app.services.subjects import SubjectOut, subject_out
 from app.storage import get_storage
@@ -98,6 +99,8 @@ class PracticeOut(BaseModel):
     # Latest still-valid stored score (Outcome 7); null until the report has been computed.
     scored: bool = False
     score: dict[str, Any] | None = None
+    # Videos removed by the owner's retention setting; scores and feedback remain.
+    media_removed: bool = False
 
 
 class PracticeList(BaseModel):
@@ -151,6 +154,7 @@ def to_out(db: Session, practice: PracticeSession) -> PracticeOut:
         scored=(summary := current_summary(db, practice)) is not None
         and summary.get("overall") is not None,
         score=summary,
+        media_removed=practice.media_removed_at is not None,
     )
 
 
@@ -289,6 +293,10 @@ def start_practice_analysis(
 ) -> JobOut:
     """Idempotent; 503 `analysis_unavailable` in LIMITED mode (never a simulated result)."""
     practice = owned_practice(db, user.id, session_id)
+    if practice.source_object_key is None:
+        raise ApiError(
+            409, "media_removed", "This attempt's video was removed, so it can't be re-analysed."
+        )
     cap = analysis_capability(settings)
     if not cap.available:
         raise ApiError(
@@ -382,6 +390,9 @@ class ReportOut(BaseModel):
     # Versioned score report (app.pose.scoring.score): components, weights, coverage and
     # confidence, evidence. `overall` is null when the data don't support a fair score.
     report: dict[str, Any]
+    # AI-coach summary built from the report's measured fields + the previous attempt at the
+    # same target (app.pose.coach); recomputed per request because history can change.
+    coach: dict[str, Any]
 
 
 @router.get("/api/practice-sessions/{session_id}/report", response_model=ReportOut)
@@ -397,7 +408,9 @@ def get_practice_report(
     practice = owned_practice(db, user.id, session_id)
     report, cached = get_report(db, practice)
     response.headers["Cache-Control"] = "private, no-store"
-    return ReportOut(practice_id=practice.id, cached=cached, report=report)
+    return ReportOut(
+        practice_id=practice.id, cached=cached, report=report, coach=coach_for(db, practice, report)
+    )
 
 
 @router.get("/api/practice-sessions/{session_id}/media/{kind}", response_model=MediaUrl)
@@ -416,6 +429,8 @@ def practice_media_url(
         "poster": practice.thumbnail_key,
         "people": (practice.subject or {}).get("frame_key"),
     }[kind]
+    if key is None and practice.media_removed_at is not None:
+        raise ApiError(410, "media_removed", "This video was removed by your retention setting.")
     if key is None:
         raise ApiError(404, "media_not_found", "This video isn't available yet.")
     ext = "." + key.rsplit(".", 1)[-1]

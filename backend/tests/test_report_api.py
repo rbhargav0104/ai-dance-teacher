@@ -72,13 +72,13 @@ def test_report_contract(
     sec = res.json()["id"]
     assert run_jobs() == 2
 
-    # Before the report is computed the attempt carries no score.
+    # The worker stored each attempt's score right after analysis (Outcome 9).
     att = real.get(f"/api/practice-sessions/{full}", headers=auth).json()
-    assert att["scored"] is False and att["score"] is None
+    assert att["scored"] is True and att["score"]["overall"] is not None
 
     first = report(real, auth, full)
     r = first["report"]
-    assert first["cached"] is False
+    assert first["cached"] is True
     assert r["status"] in {"scored", "qualified"} and isinstance(r["overall"], float)
     assert r["window"] == {"start": 0.0, "end": pytest.approx(14.0, abs=0.1), "segment_id": None}
     assert [s["id"] for s in r["sections"]] == [s["id"] for s in sections]

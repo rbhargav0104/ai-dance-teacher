@@ -145,3 +145,16 @@ Append new entries at the bottom. Format: date — decision — reason.
   MediaPipe also loses the body on the unflipped wrong-arm splice (locally it is tracked); the golden claim for that
   fixture accepts "left arm" OR "not judged" (≥ 1 s untracked in the window) and never a wrong-side correction, while the
   flipped fixture (tracked on both machines) must name the learner's right arm. The browser check replays the flipped one.
+- 2026-11-29 — Outcome 9 coach summary is rule-based (`coach-1`, `app/pose/coach.py`), not a language model: every
+  sentence is a template over measured report fields, so it can't state anything the measurements don't. Comparisons only
+  between attempts at the same target scored by the same scoring version; |Δ| < 3 points is "about the same" (golden
+  fixtures move ~1 point on tracking noise alone). Weakest section named only with ≥ 2 scored sections ≥ 3 points apart.
+- 2026-11-29 — The worker scores every attempt right after its analysis succeeds (best-effort, never fails the job), so
+  history and the dashboard don't depend on the learner opening each report. Dashboards read stored, still-valid scores
+  only and never compute one.
+- 2026-11-29 — Retention applies to practice-attempt videos only (keep until deleted / 30 days / 7 days): files are
+  removed, scores, feedback and landmarks stay so progress history survives; reference dances are kept until the user
+  deletes them. "Delete all my data" (`DELETE /api/me`) removes everything including the user row.
+- 2026-11-29 — Next 16 `cacheComponents` keeps visited routes mounted (hidden) and restores their state; pages that
+  navigate away after an action must reset that state themselves (practice page does now). E2E checks select
+  `:visible` elements for the same reason.

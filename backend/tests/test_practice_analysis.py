@@ -96,7 +96,7 @@ def test_learner_attempts_use_the_same_pipeline_and_gates(
         assert (a["canonical_width"], a["canonical_height"]) == (640, 360)
         assert a["quality"]["thresholds"] == ref["quality"]["thresholds"]  # same gates
         assert a["quality"]["smoothing"] == ref["quality"]["smoothing"]
-        assert a["scored"] is False
+        assert a["score"] is not None  # the worker stores a score (or a refusal) right away
     assert got["section"]["target"]["segment_id"] == sections[0]["id"]
     full = got["good"]["target"]
     assert (full["segment_id"], full["title"], full["start"]) == (None, "Full dance", 0.0)

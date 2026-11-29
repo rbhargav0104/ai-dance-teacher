@@ -122,7 +122,8 @@ def test_real_attempts_align_with_invariance_and_sensitivity(
                 indent=1,
             )
         )
-    assert all(v["cached"] is False for v in out.values())
+    # The worker scores each attempt right after analysis (Outcome 9), which stores the alignment.
+    assert all(v["cached"] is True for v in out.values())
     again = alignment(real, auth, ids["girl_good"])
     assert again["cached"] is True and again["alignment"] == al["girl_good"]
 

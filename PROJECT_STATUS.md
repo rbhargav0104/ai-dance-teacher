@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-29 ~03:00 IST (build session 10)_
+_Last updated: 2026-11-29 ~14:30 IST (build session 11)_
 
 ## Outcomes
 
@@ -16,11 +16,46 @@ _Last updated: 2026-11-29 ~03:00 IST (build session 10)_
 | A2 | Choose the dancer (multi-person videos) | **tested** | Amendment exit gate met on real composited footage + Playwright desktop/mobile (evidence below). Scores follow automatically once Outcome 7 exists. |
 | 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. Gap: no third reference dance and no real wrong-limb fixture (synthetic tests cover wrong arm/elbow). |
 | 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Thresholds calibrated on 2 references only. |
-| 9 | Report, repeat, dashboard | planned | |
+| 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
 | 10 | Production identity + durable infra | planned | |
 | 11 | Stable deployment + full acceptance | planned | |
 
-States: planned → implemented → tested → deployed. Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Next: Outcome 9 report, weakest-section loop, dashboard.
+States: planned → implemented → tested → deployed. Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Next: Outcome 10 — Postgres + durable worker, private storage adapter, multi-user isolation, rate limits, observability.
+
+### Outcome 9 exit gate — evidence ("a learner can practice, understand results, repeat the weakest section, and see improvement history")
+- *Complete report*: `GET /api/practice-sessions/{id}/report` now also returns `coach` (`app/pose/coach.py`, `coach-1`,
+  pure, deterministic): headline band from the overall; sentences built only from measured fields — components ≥ 85
+  "matched well", the two components that cost the most points (weight used × (100 − value)) + the most common
+  correction's body part, weakest vs strongest section with both numbers (named only when ≥ 2 sections scored and they
+  differ by ≥ 3), most common correction (with count), change since the previous attempt at the *same target* under the
+  *same scoring version* (< 3 points = "about the same"); areas to improve, best matched pose, next step. No numbers at
+  all when the score is withheld — a retry tip for the measured reason instead. 12 pure tests (`tests/test_coach.py`).
+- *Practise-weakest loop*: the coach's next step is the weakest section for a full-dance attempt, the same section for a
+  section attempt, a retry when withheld. The button opens the practice page with that section selected (`?section=`,
+  re-applied even when Next restores the page's earlier state). After analysis the worker stores each attempt's score
+  straight away, so history is complete without opening every report.
+- *History / latest / best / progress*: `GET /api/progress` and `/api/projects/{id}/progress` (owner-scoped, stored
+  still-valid scores only; unscored attempts counted, never drawn as 0): per dance attempts, scored, latest, best,
+  sections learned (ring), per-target history with change since first/previous, what to practise next (weakest section
+  of the latest full-dance attempt → lowest section score < 85 → first untried section → first not marked learned).
+  Studio dashboard: totals strip + per-dance ring, latest, best, attempts, score line, "Practise …" link. Practice page:
+  **Your progress** panel (full dance + every section: score line on a fixed 0–100 axis, latest, best, since first).
+- *Deletion / retention*: `PATCH /api/me/preferences` (validated: `keep_until_deleted` / `30_days` / `7_days`, unknown
+  fields → 422) — older attempts' videos are removed straight away and by the worker's periodic pass; scores, notes and
+  landmarks stay; the attempt page says the video was removed, media → 410, re-analysis → 409 (migration 0008
+  `media_removed_at`). `DELETE /api/me` deletes every dance, attempt, score, landmark, job, object and the user.
+- *Real footage* (`tests/test_progress_api.py`, real MediaPipe + worker): empty dashboard has no numbers; 0.4 s-late then
+  good full-dance attempts → both scored by the worker, the second's coach compares with the first (timing +27, "up on
+  your last attempt"), next step = the measured weakest section (or the full dance when no section is clearly weaker); a
+  real cut of that section → section attempt in the same history; progress order/latest/best/change equal the stored
+  scores; marking the section learned moves the ring; another user gets 404 / an empty dashboard; retention 7 days on a
+  10-day-old attempt removes only its files (score kept, 410, 409), a second pass removes nothing; delete-everything
+  leaves no row or object of that user and the other user intact.
+- *Browser* (`node scripts/e2e/progress.cjs`, also in CI): late then good uploads → coach panel, "+6 vs your last attempt
+  (92)" from the stored scores (timing 100 vs 72.5) → **Practise …** → practice page with the target selected → real
+  section cut uploaded → its coach says practise that section again → **Your progress**: 2 full-dance points, best =
+  stored best, 1 section attempt → dashboard totals/latest/best equal the API → retention saved → **Delete all my data**
+  → old session 401, empty library; iPhone 13 review/progress/dashboard without overflow; no console errors.
 
 ### Outcome 8 exit gate — evidence ("known fixture errors generate the correct category/body part/time and can be replayed")
 - *New real wrong-limb fixtures* (`scripts/make_attempt_fixtures.py`, pixels only): `girl_left_arm_out` — 8.0–9.75 s the
@@ -180,6 +215,12 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 
 ## What exists today
 
+- **Report, repeat, progress (Outcome 9)**: the attempt page adds an **AI coach** card under the score (headline,
+  measured sentences, "+N vs your last attempt", strongest/weakest section, areas to improve, **Practise weakest
+  section**, replay most common correction / best pose). `/studio` shows totals, a progress ring + latest/best/attempts
+  + score line per dance and a "Practise …" link; the practice page has **Your progress** (full dance + each section).
+  **Your data** on `/studio`: keep attempt videos until deleted / 30 days / 7 days, and **Delete all my data**.
+
 - **Feedback (Outcome 8)**: `feedback-1` (`app/pose/feedback.py`) inside the report (`report.feedback`) + `feedback_items`
   rows: clustered, timestamped corrections (joint angle, posture/tilt, timing, pace, missed move) with measured delta,
   severity, evidence, section and a replay window on both videos; up to 2 measured positives; "couldn't see you" notes for
@@ -272,6 +313,13 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 - **Scripts**: `setup.sh`, `dev.sh`, `smoke.sh`, `download_model.sh` (SHA-256 pinned, official URL then GitHub mirrors).
 - **CI** (`.github/workflows/ci.yml`): backend ruff + mypy strict + pytest (incl. real model load) + pose smoke;
   frontend eslint + tsc + vitest + build; end-to-end boot smoke.
+
+## Verified claims — session 11 (2026-11-29 pm)
+
+- Backend lint/format/mypy clean; full pytest — see RUN_LOG. Frontend lint/typecheck/build clean; vitest 120 passed.
+- Built web + API (READY): `progress.cjs` → PROGRESS CHECK OK; regression `feedback.cjs`, `practice.cjs`,
+  `choose-dancer.cjs`, `teacher-mode.cjs` → OK; `smoke.sh` → SMOKE OK. Coach / progress / dashboard screenshots
+  reviewed (desktop + iPhone 13).
 
 ## Verified claims — session 10 (2026-11-29 early)
 
@@ -393,6 +441,13 @@ States: planned → implemented → tested → deployed. Ahead of the revised pl
 - Originals in codecs browsers can't play (e.g. HEVC .mov) play from the canonical copy once analysed; before analysis they show a message.
 - No full-body reference fixture yet (licence-verified). Best lead without a verifiable licence is recorded in docs/SOURCING.md.
 - SQLite returns naive timestamps (UTC by convention); Postgres keeps tz.
+- Report/progress: the coach is rule-based wording over measured fields (no language model); the "about the same"
+  band (3 points) comes from the golden fixtures' noise, not from human-rated attempts. On the sample's good attempt no
+  section is clearly weaker, so the browser check exercises the weakest-section link only when this machine's
+  measurements produce one (the API test and unit tests cover both branches). Retention runs on preference change and in
+  the worker's 30 s maintenance pass; reference dances are kept until deleted (no auto-expiry).
+- Next (cacheComponents) keeps earlier pages mounted but hidden; the practice page now resets its recorder/upload
+  state after each upload and re-reads `?section=`. Other pages haven't been audited for stale state on back/forward.
 
 ## Owner action needed
 _None. The owner only tests. Sessions source every asset themselves (see `docs/SOURCING.md`)._
@@ -422,6 +477,11 @@ The one-click Codespaces path lands on Dec 3. Until then:
      with **Replay** (plays that moment on both videos) and **Pause on it**; your skeleton is coloured green / yellow /
      red / grey by how close each body part was. To see a known mistake, upload `fixtures/attempts/girl_left_arm_out.mp4`
      (wrong left arm at 0:08) or `girl_left_arm_out_mirrored.mp4` (told about your right arm) as a full-dance attempt.
+   - **AI coach + progress**: upload `fixtures/attempts/girl_late_0_4s.mp4`, then `girl_good.mp4` as full-dance attempts →
+     the second attempt's **AI coach** card says how many points you gained ("+6 vs your last attempt" on our test machine) and what improved (timing); tap **Practise …**
+     → the practice page opens on that target; **Your progress** at the bottom shows each attempt as a point; `/studio`
+     shows latest / best / attempts and a ring per dance. **Your data** (bottom of `/studio`) sets how long attempt videos
+     are kept and **Delete all my data** wipes everything.
    - **Two dancers**: upload `fixtures/multi/duo_girl_left.mp4` from the repo → **Analyze Choreography** → "Who should we
      follow?" → tap either dancer → ~10 s later the avatar and sections follow only that person; **Follow someone else**
      switches. (Camera needs localhost or https; on a phone over

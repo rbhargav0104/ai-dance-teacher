@@ -190,7 +190,7 @@ def test_golden_scoring_relationships_on_real_footage(
         res = real.get(f"/api/practice-sessions/{sid}/report", headers=auth)
         assert res.status_code == 200, res.text
         body = res.json()
-        assert body["cached"] is False
+        assert body["cached"] is True  # stored by the worker right after analysis
         reports[key] = body["report"]
     if os.environ.get("SCORE_DEBUG"):
         for key, r in sorted(reports.items()):
