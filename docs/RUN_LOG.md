@@ -437,3 +437,9 @@ Part 2 (same session, 03:00–03:40 IST): Supabase identity, RLS, private S3 sto
 
 Next: browser Supabase sign-in for `AUTH_MODE=supabase` (supabase-js, magic link) + Outcome 11 (devcontainer,
 docker compose, Playwright E2E, Vercel/Railway/Supabase configs, RUNBOOK).
+- CI run 46311311518 (704b97f) on `build` → **green** (backend 323+4 skipped, backend-postgres 327 passed, frontend,
+  smoke, smoke-production-layout on Postgres + S3 + separate worker). `main` fast-forwarded to 704b97f.
+  Honest note: the pinned MinIO image could not be pulled on the runner ("pull access denied"), so both S3 steps used
+  the moto S3 server fallback (a real HTTP S3 endpoint, but not MinIO). Next session: try `quay.io/minio/minio` or
+  another S3 server image so CI exercises a second independent S3 implementation. This run-log line is on `build`
+  only; the next session ships it to `main` with its own green run.

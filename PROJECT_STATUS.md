@@ -48,8 +48,8 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
 - *RLS* (`tests/test_rls.py`, PostgreSQL with Supabase-style `auth.uid()` + `authenticated` role): each account sees
   exactly its own row in all 10 user tables, strangers/no subject see nothing, internal tables nothing; the
   `authenticated` role can't write; downgrade/upgrade clean; the API (table owner) unaffected.
-- *Private S3 storage* (`tests/test_storage_s3.py`, real S3 HTTP server: MinIO in CI when it can be pulled, moto's
-  server locally): same contract as local (sizes, ranged reads across chunks, temp copies, prefix delete never touches
+- *Private S3 storage* (`tests/test_storage_s3.py`, real S3 HTTP server: moto's S3 server locally and — so far — in CI,
+  because the pinned MinIO image couldn't be pulled on the runner; MinIO is used automatically once it can be): same contract as local (sizes, ranged reads across chunks, temp copies, prefix delete never touches
   `p10` when deleting `p1`, unsafe keys refused, health); temp copies 0600 in a 0700 dir and removed on success and
   failure; API on S3: upload → ranged 206 identical bytes → rejected upload leaves the bucket unchanged → delete
   empties it; real MediaPipe analysis reads the source from and writes canonical/poster/thumbnails to S3.
@@ -252,6 +252,13 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
 - *Valid media persists privately*: `test_valid_upload_persists_privately` (object stored 0600, bytes identical, no keys/paths in responses), MP4/MOV/WebM accepted; signed media URLs with range support (`test_media.py`); 85 MB upload through the Next proxy → 201 in 0.3 s (manual).
 - *All rejection fixtures leave no residue*: `test_rejections_leave_no_residue` × 11 (txt, wrong/no extension, corrupt bytes, truncated file, audio-only, image-in-mp4, empty, 64×64, 0.4 s, 25 s over a 20 s limit) + oversize-while-streaming, declared Content-Length over limit, missing file, two files, unauthenticated, FFprobe timeout, DB failure mid-persist — each asserts no project/reference/job row, no stored object, no temp file.
 - *Refresh preserves project/job state*: `test_list_get_refresh_and_delete_cascade` reads the project + intake job from a fresh app instance; Playwright flow reloads `/studio` and the library shows the uploads.
+
+## How Bhargav can test what exists (no setup needed beyond what's below)
+
+Nothing new to click this session — Outcome 10 is server infrastructure. It is proven by CI (green on `main`): the
+`backend-postgres` and `smoke-production-layout` jobs on the Actions tab boot the production layout (PostgreSQL +
+private S3 storage + separate analysis worker) and analyse a real dance end to end. The one-click Codespaces test
+environment arrives with Outcome 11 (planned Dec 3).
 
 ## What exists today
 
