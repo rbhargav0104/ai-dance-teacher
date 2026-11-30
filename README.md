@@ -6,6 +6,17 @@ A private computer-vision dance coach: upload choreography, see it broken into t
 
 > 🚧 Under active construction (Nov 24 – Dec 4, 2026). `PROJECT_STATUS.md` says exactly what works today; `docs/MASTER_PROMPT.md` is the full spec.
 
+## How to test (2 clicks)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/rbhargav0104/ai-dance-teacher?quickstart=1)
+
+1. Click the badge → **Create codespace**.
+2. Wait for the first build (≈5–8 min); the app opens on port 3000 by itself.
+
+What to try, and test videos you can upload instead of dancing: [`docs/TESTING.md`](docs/TESTING.md).
+With Docker instead: `docker compose up --build` → http://localhost:3000 (PostgreSQL + API + worker + web).
+Going live on Vercel + Railway + Supabase: [`deployment/RUNBOOK.md`](deployment/RUNBOOK.md).
+
 ## Run it locally
 
 Requirements: **Node.js ≥ 20.9**, **[uv](https://docs.astral.sh/uv/)** (it fetches Python 3.12 for you), **FFmpeg** (needed from Outcome 1 onward), `curl`.
@@ -63,7 +74,9 @@ npm test && npm run lint && npm run typecheck && npm run build
 ```
 backend/    FastAPI + SQLAlchemy + Alembic (Python 3.12). Pure movement math lives in isolated modules.
 frontend/   Next.js (App Router, TypeScript strict, Tailwind v4)
-scripts/    setup.sh, dev.sh, smoke.sh, download_model.sh
+scripts/    setup.sh, dev.sh, start.sh (background), smoke.sh, download_model.sh, e2e/ browser checks
+deployment/ Railway/Vercel/Supabase configs + RUNBOOK.md (prepared, not deployed)
+.devcontainer/  GitHub Codespaces
 fixtures/   licensed reference clips + generated learner attempts (see docs/SOURCING.md)
 docs/       spec, sourcing plan, run log
 ```

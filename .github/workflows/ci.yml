@@ -85,9 +85,13 @@ jobs:
       - name: Start MinIO (S3-compatible private storage)
         working-directory: .
         run: |
-          if docker run -d --name minio -p 9000:9000 \
+          IMG=""
+          for c in quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z minio/minio:RELEASE.2025-04-22T22-12-26Z; do
+            docker pull -q "$c" && IMG="$c" && break
+          done
+          if [[ -n "$IMG" ]] && docker run -d --name minio -p 9000:9000 \
                -e MINIO_ROOT_USER=adt-ci-access -e MINIO_ROOT_PASSWORD=adt-ci-secret-key \
-               minio/minio:RELEASE.2025-04-22T22-12-26Z server /data; then
+               "$IMG" server /data; then
             for i in $(seq 1 30); do curl -fsS http://localhost:9000/minio/health/ready && break; sleep 1; done
             if curl -fsS http://localhost:9000/minio/health/ready; then
               echo "S3_TEST_ENDPOINT=http://localhost:9000" >> "$GITHUB_ENV"
@@ -147,9 +151,13 @@ jobs:
           (cd frontend && npm ci && npm run build)
       - name: Start private S3 storage (MinIO; moto S3 server if MinIO can't be pulled)
         run: |
-          if docker run -d --name minio -p 9000:9000 \
+          IMG=""
+          for c in quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z minio/minio:RELEASE.2025-04-22T22-12-26Z; do
+            docker pull -q "$c" && IMG="$c" && break
+          done
+          if [[ -n "$IMG" ]] && docker run -d --name minio -p 9000:9000 \
                -e MINIO_ROOT_USER=adt-ci-access -e MINIO_ROOT_PASSWORD=adt-ci-secret-key \
-               minio/minio:RELEASE.2025-04-22T22-12-26Z server /data; then
+               "$IMG" server /data; then
             for i in $(seq 1 30); do curl -fsS http://localhost:9000/minio/health/ready && break; sleep 1; done
           fi
           if ! curl -fsS http://localhost:9000/minio/health/ready; then

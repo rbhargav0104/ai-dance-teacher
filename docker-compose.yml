@@ -56,8 +56,13 @@ services:
     environment: *api-env
     volumes:
       - media:/data
+    # Healthy = the API reports the studio READY, which needs a live worker heartbeat (and the model).
     healthcheck:
-      disable: true
+      test: ["CMD-SHELL", "curl -fsS http://api:8000/api/health | grep -q '\"status\":\"ready\"'"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 24
     # SIGTERM hands a running job back to the queue; give it time to do so.
     stop_grace_period: 40s
     depends_on:
