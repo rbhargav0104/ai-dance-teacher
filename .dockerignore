@@ -1,0 +1,18 @@
+# Build context for backend/Dockerfile (repo root). Keep it small and secret-free.
+.git
+.github
+**/.env
+**/.env.*
+!.env.example
+**/node_modules
+**/__pycache__
+**/.venv
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+frontend
+data
+backend/data
+models
+e2e-shots
+*.log

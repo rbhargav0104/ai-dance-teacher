@@ -1,0 +1,24 @@
+{
+  "name": "AI Dance Teacher",
+  "build": { "dockerfile": "Dockerfile" },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  // MediaPipe analysis is CPU-bound: 4 cores keeps a 15 s clip to well under a minute.
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  // Installs everything, downloads + verifies the pose model, migrates and builds the web app (once).
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  // Starts the API and the web app in the background on every Codespace start.
+  "postStartCommand": "bash scripts/start.sh",
+  // Only the web app is forwarded: it proxies /api to the API, so one private HTTPS URL is enough
+  // (HTTPS also lets the browser use the camera).
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "AI Dance Teacher", "onAutoForward": "openBrowser" },
+    "8000": { "label": "API (internal)", "onAutoForward": "silent" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["docs/TESTING.md"] },
+    "vscode": { "extensions": ["ms-python.python", "dbaeumer.vscode-eslint"] }
+  }
+}

@@ -285,6 +285,15 @@ jobs:
         run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/feedback.cjs e2e-shots/feedback
       - name: Report, repeat and progress browser check (coach summary → practise weakest section → history → dashboard → delete)
         run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/progress.cjs e2e-shots/progress
+      - name: Cross-origin browser check (web built with NEXT_PUBLIC_API_URL → browser calls the API directly, as on Vercel + Railway)
+        run: |
+          pkill -f "next start" || true
+          pkill -f "next-server" || true
+          for i in $(seq 1 20); do curl -fsS http://localhost:3000/ >/dev/null 2>&1 || break; sleep 1; done
+          (cd frontend && NEXT_PUBLIC_API_URL=http://localhost:8000 npm run build && nohup npm start > ../web-xo.log 2>&1 &)
+          scripts/wait-ready.sh
+          NODE_PATH=/tmp/pw/node_modules node scripts/e2e/progress.cjs e2e-shots/cross-origin
+          grep -q '"method": "OPTIONS"' api.log || { echo "expected CORS preflights at the API"; exit 1; }
       - name: Upload Teacher Mode screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -302,3 +311,75 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: tail -n 100 api.log api-limited.log web.log || true
+
+  compose:
+    # `docker compose up` exactly as the owner would run it: images built from the Dockerfiles,
+    # PostgreSQL + API + separate worker + web, then the smoke and real browser checks against it.
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: docker compose up (build + wait for healthy)
+        run: docker compose up -d --build --wait --wait-timeout 600
+      - name: Smoke through the containers (real analysis by the worker container)
+        run: scripts/wait-ready.sh && scripts/smoke.sh
+      - name: Browser checks against the containers (fake webcam fed real footage; report → repeat → progress)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          mkdir -p /tmp/pw e2e-shots
+          (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium)
+          NODE_PATH=/tmp/pw/node_modules node scripts/e2e/practice.cjs e2e-shots/compose-practice
+          NODE_PATH=/tmp/pw/node_modules node scripts/e2e/progress.cjs e2e-shots/compose-progress
+      - name: Worker container stopped → LIMITED; started → READY; restart keeps data
+        run: |
+          docker compose stop worker
+          curl -fsS http://localhost:3000/api/health | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d["message"]); assert d["status"]=="limited"'
+          docker compose start worker
+          for i in $(seq 1 60); do
+            s="$(curl -fsS http://localhost:3000/api/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')"
+            [[ "$s" == "ready" ]] && break
+            sleep 1
+          done
+          [[ "$s" == "ready" ]]
+          TOKEN="$(curl -fsS -X POST http://localhost:3000/api/session | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+          curl -fsS -X POST http://localhost:3000/api/projects/sample -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" -d '{"sample_id": "mixkit_girl_earphones_28306"}' >/dev/null
+          docker compose restart
+          docker compose up -d --wait --wait-timeout 300
+          curl -fsS http://localhost:3000/api/projects -H "Authorization: Bearer $TOKEN" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print("projects after restart:", len(d["projects"])); assert len(d["projects"])==1'
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-screenshots
+          path: e2e-shots
+          if-no-files-found: ignore
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 150 || true
+
+  devcontainer:
+    # The Codespaces path: build the dev container from .devcontainer/, run its create + start hooks,
+    # then smoke-test the app *inside* it (what the owner gets after "Create codespace").
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: devcontainer up (create + start hooks)
+        run: npx --yes @devcontainers/cli@0.90.0 up --workspace-folder . --log-level info
+      - name: App running inside the dev container → smoke (real analysis)
+        run: |
+          npx --yes @devcontainers/cli@0.90.0 exec --workspace-folder . bash -lc 'scripts/wait-ready.sh && scripts/smoke.sh'
+      - name: Restart hook is idempotent
+        run: |
+          npx --yes @devcontainers/cli@0.90.0 exec --workspace-folder . bash -lc 'scripts/start.sh && scripts/wait-ready.sh'
+      - name: Logs on failure
+        if: failure()
+        run: npx --yes @devcontainers/cli@0.90.0 exec --workspace-folder . bash -lc 'tail -n 100 /tmp/adt/api.log /tmp/adt/web.log' || true

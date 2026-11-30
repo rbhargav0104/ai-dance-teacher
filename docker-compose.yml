@@ -1,0 +1,83 @@
+# One-command local stack in the production layout:
+#   docker compose up --build        → open http://localhost:3000
+# PostgreSQL 16 + API (local sign-in, migrations on start) + a dedicated analysis worker + web app.
+# Media lives in a private named volume shared by the API and the worker. Nothing here is a real secret:
+# these values are for this local stack only (production settings: deployment/RUNBOOK.md).
+# Stop: Ctrl-C (or `docker compose down`). Wipe all data: `docker compose down -v`.
+name: ai-dance-teacher
+
+x-api-env: &api-env
+  APP_ENV: development
+  AUTH_MODE: local
+  STORAGE_PROVIDER: local
+  DATABASE_URL: postgresql://adt:adt-local-only@db:5432/adt
+  WORKER_MODE: external
+  DATA_DIR: /data
+  API_PUBLIC_URL: http://localhost:8000
+  CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: adt
+      POSTGRES_PASSWORD: adt-local-only
+      POSTGRES_DB: adt
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adt -d adt"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: ai-dance-teacher-api:local
+    environment: *api-env
+    volumes:
+      - media:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: ai-dance-teacher-api:local
+    command: ["python", "-m", "app.jobs.run_worker"]
+    environment: *api-env
+    volumes:
+      - media:/data
+    healthcheck:
+      disable: true
+    # SIGTERM hands a running job back to the queue; give it time to do so.
+    stop_grace_period: 40s
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: frontend
+      args:
+        API_INTERNAL_URL: http://api:8000
+    image: ai-dance-teacher-web:local
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db:
+  media:
