@@ -89,6 +89,13 @@ describe("score helpers", () => {
     expect(sectionExtremes([])).toBeNull();
   });
 
+  it("names no strongest/weakest section when they are within the coach's 3-point gap", () => {
+    const [a, b] = report().sections!;
+    expect(sectionExtremes([{ ...a, overall: 92.5 }, { ...b, overall: 92.4 }])).toBeNull();
+    expect(sectionExtremes([{ ...a, overall: 92.9 }, { ...b, overall: 90 }])).toBeNull();
+    expect(sectionExtremes([{ ...a, overall: 93 }, { ...b, overall: 90 }])?.weakest.id).toBe("b");
+  });
+
   it("shows moment clocks with tenths", () => {
     expect(clockTenths(0.33)).toBe("0:00.3");
     expect(clockTenths(0.92)).toBe("0:00.9");

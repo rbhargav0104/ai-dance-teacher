@@ -326,6 +326,7 @@ const scoreText = (v) => (v == null || !Number.isFinite(v) ? '—' : String(Math
   const al = (await api(`/api/practice-sessions/${late}/alignment`)).alignment;
   check(11, al.status === 'aligned' && al.frames.length > 50, `alignment computed: ${al.status}, ${al.frames.length} paired frames, mirror ${al.mirror && al.mirror.chosen}`);
   const follow = vis('review-follow-path');
+  await follow.waitFor({ timeout: 30000 }).catch(() => {});
   check(11, (await follow.count()) === 1 && (await follow.getAttribute('aria-pressed')) === 'true', 'review plays along the matched moves by default');
   await vis('review-play').click();
   await page.waitForTimeout(1200);
@@ -431,6 +432,7 @@ const scoreText = (v) => (v == null || !Number.isFinite(v) ? '—' : String(Math
     target = seg.sections.find((s) => s.id === nextSection);
     const chip = page.getByRole('radio', { name: new RegExp(target.title) });
     await page.waitForFunction((t) => [...document.querySelectorAll('[role="radio"][aria-checked="true"]')].some((e) => e.offsetParent && e.textContent.includes(t)), target.title, { timeout: 15000 }).catch(() => {});
+    check(15, Boolean(uiWeakest) && uiWeakest.startsWith(target.title), `score card marks the same weakest section as the coach ("${uiWeakest}")`);
     check(15, page.url().includes(`section=${nextSection}`) && (await chip.getAttribute('aria-checked')) === 'true', `"Practise weakest section" opens the practice page with "${target.title}" selected`);
   } else {
     // The coach only names a weakest section when it clearly trails the strongest (SECTION_GAP);
@@ -438,7 +440,8 @@ const scoreText = (v) => (v == null || !Number.isFinite(v) ? '—' : String(Math
     // marks as weakest, by hand.
     target = seg.sections.find((s) => lowest && s.id === lowest.id);
     note(15, `coach named no clearly weakest section (section scores ${scoredSecs.map((s) => `${s.title} ${s.overall}`).join(', ')}); opening the lowest-scoring one from the practice page`);
-    check(15, Boolean(target) && Boolean(uiWeakest) && uiWeakest.startsWith(target.title), `score card marks "${uiWeakest}" as the weakest section = lowest in the report (${target && target.title} ${lowest && lowest.overall})`);
+    // The score card uses the coach's gap too: with no clear weakest section it must name none.
+    check(15, Boolean(target) && uiWeakest === null, `score card, like the coach, names no weakest section (shown: ${uiWeakest}; lowest ${target && target.title} ${lowest && lowest.overall})`);
     if (!target) throw new Error('no scored section to practise');
     await page.getByRole('radio', { name: new RegExp(target.title) }).click();
     check(15, (await page.getByRole('radio', { name: new RegExp(target.title) }).getAttribute('aria-checked')) === 'true', `practice page: "${target.title}" selected`);

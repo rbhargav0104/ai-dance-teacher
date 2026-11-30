@@ -42,7 +42,8 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   → history/progress/dashboard = API → UI deletes → every resource and old media link 404 → another session 404 on live
   and deleted data. Honest limits: this fixture yields one correction (the manifest guarantees only that one) and no
   "clearly weakest" section for the coach (section scores 92.4/92.5/92.4), so the script follows the score card's
-  lowest section; LIMITED is checked by the `smoke` and `compose` jobs, not in this script; desktop only.
+  lowest section (the score card now uses the coach's 3-point gap too, so neither names a
+  weakest section on near-equal scores); LIMITED is checked by the `smoke` and `compose` jobs, not in this script; desktop only.
 - *Cross-origin production mode* (web built with `NEXT_PUBLIC_API_URL`, browser → API directly, as on Vercel + Railway):
   `progress.cjs` + `practice.cjs` OK locally (87 CORS preflights at the API), CI `smoke` job step.
 - *Deployment configs* (`tests/test_deployment_config.py`, 7 tests): every key in `deployment/production.env.example` is
@@ -545,8 +546,7 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   that window wait for the next worker. Rate-limit and metrics counters are per database / per process respectively.
 - Next's proxy buffers upload bodies in memory (limit raised to MAX_UPLOAD_MB+1). Fine for one user in dev/Codespaces/
   compose; production sends uploads straight to the API (cross-origin, `NEXT_PUBLIC_API_URL`; tested in CI).
-- The score card tags a "weakest" section even on a 0.1-point difference, while the coach (3-point gap) says none is
-  clearly weaker — a wording inconsistency, not a wrong number.
+
 - Originals in codecs browsers can't play (e.g. HEVC .mov) play from the canonical copy once analysed; before analysis they show a message.
 - No full-body reference fixture yet (licence-verified). Best lead without a verifiable licence is recorded in docs/SOURCING.md.
 - SQLite returns naive timestamps (UTC by convention); Postgres keeps tz.

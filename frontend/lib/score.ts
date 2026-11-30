@@ -124,6 +124,10 @@ export function qualifierText(r: ScoreReport): string | null {
 }
 
 /** Strongest and weakest scored sections (ties → earlier section); null with < 2 scored. */
+/** Same gap the coach uses (backend app/pose/coach.py SECTION_GAP): sections closer than this are
+ * "about the same", so neither is called strongest or weakest (the card and the coach never disagree). */
+export const SECTION_GAP = 3;
+
 export function sectionExtremes(sections: SectionScore[] | undefined): { strongest: SectionScore; weakest: SectionScore } | null {
   const scored = (sections ?? []).filter((s) => s.status === "scored" && s.overall != null);
   if (scored.length < 2) return null;
@@ -133,7 +137,7 @@ export function sectionExtremes(sections: SectionScore[] | undefined): { stronge
     if ((s.overall ?? 0) > (strongest.overall ?? 0)) strongest = s;
     if ((s.overall ?? 0) < (weakest.overall ?? 0)) weakest = s;
   }
-  if (strongest === weakest) return null;
+  if (strongest === weakest || (strongest.overall ?? 0) - (weakest.overall ?? 0) < SECTION_GAP) return null;
   return { strongest, weakest };
 }
 
