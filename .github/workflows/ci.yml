@@ -185,9 +185,34 @@ jobs:
           done
           [[ "$s" == "ready" ]]
           curl -fsS http://localhost:8000/api/ops/metrics | python3 -c 'import json,sys; d=json.load(sys.stdin)["queue"]; print(d); assert any(w["live"] for w in d["workers"])'
+      - name: Supabase sign-in browser check (AUTH_MODE=supabase, supabase-js against a local Supabase Auth stand-in)
+        run: |
+          SECRET="ci-only-$(openssl rand -hex 24)"
+          python3 -I scripts/e2e/auth_standin.py --secret "$SECRET" --print-env > sb.env
+          echo "SUPABASE_JWT_SECRET=$SECRET" >> sb.env
+          (nohup python3 -I scripts/e2e/auth_standin.py --secret "$SECRET" > standin.log 2>&1 &)
+          pkill -f "uvicorn app.main:app" || true
+          sleep 1
+          (set -a; . ./sb.env; set +a; export AUTH_MODE=supabase; cd backend && nohup uv run uvicorn app.main:app --port 8000 > ../api-supabase.log 2>&1 &)
+          for i in $(seq 1 60); do
+            m="$(curl -fsS http://localhost:8000/api/health 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["auth_mode"])' 2>/dev/null || true)"
+            [[ "$m" == "supabase" ]] && break
+            sleep 1
+          done
+          [[ "$m" == "supabase" ]]
+          mkdir -p /tmp/pw e2e-shots
+          (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium)
+          (set -a; . ./sb.env; set +a; NODE_PATH=/tmp/pw/node_modules node scripts/e2e/supabase-signin.cjs e2e-shots/supabase-signin)
+      - name: Upload sign-in screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-signin-screenshots
+          path: e2e-shots
+          if-no-files-found: ignore
       - name: Logs on failure
         if: failure()
-        run: tail -n 100 api.log worker.log web.log || true
+        run: tail -n 100 api.log worker.log web.log api-supabase.log standin.log || true
 
   frontend:
     runs-on: ubuntu-24.04

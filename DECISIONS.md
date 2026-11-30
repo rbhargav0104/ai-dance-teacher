@@ -188,3 +188,18 @@ Append new entries at the bottom. Format: date — decision — reason.
   make a leaked anon key read nothing but the caller's own rows. A SECURITY DEFINER lookup avoids policy recursion.
 - 2026-11-30 — MinIO stopped publishing new community images in 2025; CI pins the last known release tag and falls back
   to moto's S3 server (with a CI warning) if it can't be pulled, so the S3 tests always run against a real HTTP endpoint.
+- 2026-11-30 — Browser sign-in (AUTH_MODE=supabase): passwordless email via supabase-js (PKCE flow), loaded only in
+  that mode. The learner types the emailed one-time code *or* opens the link on the same device (PKCE: a link opened in
+  another browser is explained, not silently failed). Hosted Supabase's default magic-link email has only the link —
+  add `{{ .Token }}` to the Magic Link and Confirm signup templates to show the code (RUNBOOK, Outcome 11). The public
+  URL + anon key come from `/api/health` (`auth`) at runtime, so one web build serves any project; the service-role key
+  never leaves the server. Everything under `/studio` sits behind `AuthGate`: in supabase mode nothing renders and no
+  API call is made until signed in, and no local session is ever created. A 401 renews once with the refresh token;
+  if that fails the browser signs out locally and shows the sign-in screen.
+- 2026-11-30 — "Delete all my data" in supabase mode also deletes the sign-in account through the Auth admin API when
+  `SUPABASE_SERVICE_ROLE_KEY` is set (data first; a failed account removal leaves only an empty account and is logged).
+- 2026-11-30 — The real GoTrue binary could not be run in the build environment (blocked), and the owner supplies no
+  Supabase project, so the browser flow is tested against `scripts/e2e/auth_standin.py`: a stdlib stand-in for the
+  subset of the Supabase Auth HTTP API supabase-js uses (OTP, verify by code and by link, PKCE exchange, refresh
+  rotation, logout, admin delete), signing real HS256 tokens the API verifies like Supabase's. Test tooling only; it is
+  never used by the app. Verified against hosted Supabase: not yet.

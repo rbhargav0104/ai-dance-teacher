@@ -8,6 +8,8 @@ export interface HealthResponse {
   version: string;
   app_env: string;
   auth_mode: string;
+  /** Public sign-in settings (supabase mode only; null when not configured). */
+  auth?: { supabase_url: string; supabase_anon_key: string } | null;
   storage_provider: string;
   database: { ok: boolean; detail: string | null };
   storage: { ok: boolean; detail: string | null };

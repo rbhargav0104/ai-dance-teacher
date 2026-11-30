@@ -104,19 +104,57 @@ async function ensureToken(): Promise<string> {
 }
 
 /**
- * Authenticated request. On a 401 in local mode, clear the stale token, create one fresh
- * session and retry exactly once (spec 25). Callers must only use this for requests that are
- * safe to repeat (idempotent, or rejected before persistence).
+ * Where bearer tokens come from. Local dev: an anonymous server-issued session (renewed by
+ * creating a fresh one). Supabase (production): the signed-in account's access token, renewed
+ * with its refresh token; when that fails the account is signed out and the sign-in screen shows.
+ */
+export interface AuthProvider {
+  kind: "local" | "supabase";
+  token(): Promise<string>;
+  /** Called once after a 401. Returns a new token to retry with, or null (no retry). */
+  renew(): Promise<string | null>;
+  /** After "Delete all my data". */
+  afterAccountDeleted(): Promise<void>;
+}
+
+export const localAuth: AuthProvider = {
+  kind: "local",
+  token: ensureToken,
+  async renew() {
+    memoryToken = null;
+    writeToken(null);
+    return createSession();
+  },
+  async afterAccountDeleted() {
+    clearSession();
+  },
+};
+
+let provider: AuthProvider = localAuth;
+
+/** Install the provider chosen from /api/health (see AuthGate). */
+export function setAuthProvider(next: AuthProvider | null): void {
+  provider = next ?? localAuth;
+}
+
+export function authProvider(): AuthProvider {
+  return provider;
+}
+
+/**
+ * Authenticated request. On a 401, renew the token once (local: a fresh session; Supabase: the
+ * refresh token) and retry exactly once (spec 25). Callers must only use this for requests that
+ * are safe to repeat (idempotent, or rejected before persistence).
  */
 export async function authed<T>(path: string, init: RequestInit = {}): Promise<T> {
   const send = (token: string) =>
     raw(path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } });
 
-  let res = await send(await ensureToken());
+  const auth = provider;
+  let res = await send(await auth.token());
   if (res.status === 401) {
-    memoryToken = null;
-    writeToken(null);
-    res = await send(await createSession());
+    const renewed = await auth.renew();
+    if (renewed) res = await send(renewed);
   }
   return parse<T>(res);
 }
@@ -258,12 +296,14 @@ function upload<T>(req: XhrRequest): { promise: Promise<T>; abort: () => void } 
     current = x;
   };
   const promise = (async () => {
-    let res = await xhrUpload(await ensureToken(), req, setXhr);
+    const auth = provider;
+    let res = await xhrUpload(await auth.token(), req, setXhr);
     if (res.status === 401 && !aborted) {
-      memoryToken = null;
-      writeToken(null);
-      req.onProgress?.(0);
-      res = await xhrUpload(await createSession(), req, setXhr);
+      const renewed = await auth.renew();
+      if (renewed && !aborted) {
+        req.onProgress?.(0);
+        res = await xhrUpload(renewed, req, setXhr);
+      }
     }
     return bodyOrThrow<T>(res);
   })();
@@ -343,11 +383,13 @@ export const setRetention = (retention: Retention) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ retention }),
   });
-/** Delete every dance, attempt, score and video of this browser's user. The next request
- * starts a fresh, empty session (authed() re-creates one after the 401). */
+/** Delete every dance, attempt, score and video of this user. Local: the next request starts a
+ * fresh, empty session. Supabase: the server also removes the sign-in account (when configured)
+ * and this browser is signed out. */
 export async function deleteEverything(): Promise<void> {
+  const auth = provider;
   await authed<void>("/api/me", { method: "DELETE" });
-  clearSession();
+  await auth.afterAccountDeleted();
 }
 
 function clearSession(): void {
@@ -360,4 +402,5 @@ export const getPracticeMedia = (id: string, kind: MediaKind = "canonical") =>
 /** Test hook. */
 export function __resetSessionForTests(): void {
   clearSession();
+  provider = localAuth;
 }

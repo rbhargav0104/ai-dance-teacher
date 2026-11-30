@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 
 from app import __version__
-from app.config import Settings, get_settings
+from app.config import AuthMode, Settings, get_settings
 from app.db.session import database_ok, schema_revision
 from app.jobs.worker import worker_available
 from app.media.probe import ACCEPTED_EXTENSIONS, ffprobe_available
@@ -47,12 +47,22 @@ class Limits(BaseModel):
     accepted_extensions: list[str]
 
 
+class AuthConfig(BaseModel):
+    """Public sign-in settings for the browser (supabase mode only). The anon key is public by
+    design: it identifies the project, grants nothing on its own, and the API refuses it as a
+    session."""
+
+    supabase_url: str
+    supabase_anon_key: str
+
+
 class HealthResponse(BaseModel):
     status: Literal["ready", "limited", "offline"]
     message: str
     version: str
     app_env: str
     auth_mode: str
+    auth: AuthConfig | None = None
     storage_provider: str
     database: ComponentState
     storage: ComponentState
@@ -87,6 +97,17 @@ def analysis_capability(settings: Settings) -> Capability:
         pose.available and runtime_ok and worker_ok and convert_ok and ANALYSIS_PIPELINE_IMPLEMENTED
     )
     return Capability(available, None if available else reason, runtime_ok, worker_ok)
+
+
+def _auth_config(settings: Settings) -> AuthConfig | None:
+    if settings.auth_mode is not AuthMode.supabase:
+        return None
+    if not settings.supabase_url or not settings.supabase_anon_key:
+        return None  # the browser shows "sign-in isn't configured" rather than a broken form
+    return AuthConfig(
+        supabase_url=settings.supabase_url.rstrip("/"),
+        supabase_anon_key=settings.supabase_anon_key,
+    )
 
 
 def _storage_ok() -> bool:
@@ -132,6 +153,7 @@ def health(
         version=__version__,
         app_env=settings.app_env.value,
         auth_mode=settings.auth_mode.value,
+        auth=_auth_config(settings),
         storage_provider=settings.storage_provider.value,
         database=ComponentState(ok=db_ok and revision is not None, detail=revision),
         storage=ComponentState(ok=storage_ok),

@@ -102,3 +102,35 @@ def verify_supabase_token(settings: Settings, token: str) -> SupabaseClaims:
         raise InvalidSupabaseToken(reason="invalid")
     email = claims.get("email")
     return SupabaseClaims(sub=sub, email=email if isinstance(email, str) else None)
+
+
+def delete_supabase_account(settings: Settings, sub: str) -> bool:
+    """Remove the sign-in account itself (Supabase Auth admin API) after the user's data is gone.
+
+    Needs SUPABASE_SERVICE_ROLE_KEY (server-side only, never sent to the browser). Returns False
+    when it isn't configured or the call fails; the caller has already deleted every dance,
+    attempt and video, so a failure here leaves only an empty account behind.
+    """
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        return False
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    url = issuer(settings) + "/admin/users/" + urllib.parse.quote(sub, safe="")
+    if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
+        return False
+    request = urllib.request.Request(  # noqa: S310 (scheme checked above)
+        url,
+        method="DELETE",
+        headers={
+            "Authorization": f"Bearer {settings.supabase_service_role_key}",
+            "apikey": settings.supabase_service_role_key,
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 (scheme checked above)
+            status: int = response.status
+            return 200 <= status < 300
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return False

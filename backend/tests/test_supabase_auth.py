@@ -244,3 +244,136 @@ def test_production_config_requires_https_supabase(monkeypatch: pytest.MonkeyPat
         Settings(**{**base, "supabase_url": "http://p.supabase.co"})  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="S3 access keys"):
         Settings(**{**base, "s3_access_key_id": ""})  # type: ignore[arg-type]
+
+
+# ---- browser sign-in config + account deletion (Supabase admin API) ---------------------------
+
+
+def test_health_exposes_public_sign_in_config_only(
+    migrated: Path, monkeypatch: pytest.MonkeyPatch, keys: tuple[Keys, str]
+) -> None:
+    from app.main import create_app
+
+    monkeypatch.setenv("AUTH_MODE", "supabase")
+    monkeypatch.setenv("SUPABASE_URL", SUPABASE_URL + "/")
+    monkeypatch.setenv("SUPABASE_JWKS_URL", keys[1])
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "public-anon-key")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-role-secret")
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", LEGACY_SECRET)
+    _clear_caches()
+    with TestClient(create_app()) as c:
+        body = c.get("/api/health").json()
+        text = c.get("/api/health").text
+    assert body["auth"] == {"supabase_url": SUPABASE_URL, "supabase_anon_key": "public-anon-key"}
+    assert "service-role-secret" not in text and LEGACY_SECRET not in text
+
+    # Without an anon key the browser is told sign-in isn't configured (auth null).
+    monkeypatch.delenv("SUPABASE_ANON_KEY")
+    _clear_caches()
+    with TestClient(create_app()) as c:
+        assert c.get("/api/health").json()["auth"] is None
+
+
+def test_health_has_no_auth_config_in_local_mode(client: TestClient) -> None:
+    assert client.get("/api/health").json()["auth"] is None
+
+
+@pytest.fixture
+def admin_api() -> Iterator[tuple[str, list[tuple[str, str, str]], dict[str, int]]]:
+    """A local HTTP server standing in for Supabase's admin endpoint; records each call."""
+    calls: list[tuple[str, str, str]] = []
+    status = {"code": 200}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_DELETE(self) -> None:  # noqa: N802
+            calls.append(("DELETE", self.path, self.headers.get("Authorization", "")))
+            self.send_response(status["code"])
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *_: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}", calls, status
+    server.shutdown()
+
+
+def _sb_client(monkeypatch: pytest.MonkeyPatch, url: str, service_key: str | None) -> TestClient:
+    from app.auth.supabase import reset_jwks_cache
+    from app.main import create_app
+
+    monkeypatch.setenv("AUTH_MODE", "supabase")
+    monkeypatch.setenv("SUPABASE_URL", url)
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", LEGACY_SECRET)
+    if service_key:
+        monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", service_key)
+    else:
+        monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    reset_jwks_cache()
+    _clear_caches()
+    return TestClient(create_app())
+
+
+def _hs_token(url: str, sub: str) -> str:
+    now = int(time.time())
+    claims = {
+        "sub": sub,
+        "aud": "authenticated",
+        "iss": url + "/auth/v1",
+        "role": "authenticated",
+        "iat": now,
+        "exp": now + 600,
+    }
+    return jwt.encode(claims, LEGACY_SECRET, algorithm="HS256")
+
+
+def test_delete_everything_removes_the_sign_in_account(
+    migrated: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    admin_api: tuple[str, list[tuple[str, str, str]], dict[str, int]],
+) -> None:
+    url, calls, _ = admin_api
+    sub = str(uuid.uuid4())
+    with _sb_client(monkeypatch, url, "service-role-key") as c:
+        h = {"Authorization": "Bearer " + _hs_token(url, sub)}
+        assert c.get("/api/me", headers=h).status_code == 200
+        assert c.delete("/api/me", headers=h).status_code == 204
+    assert calls == [("DELETE", f"/auth/v1/admin/users/{sub}", "Bearer service-role-key")]
+
+
+def test_delete_everything_still_deletes_data_when_account_removal_fails(
+    migrated: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    admin_api: tuple[str, list[tuple[str, str, str]], dict[str, int]],
+) -> None:
+    from sqlalchemy import select
+
+    from app.db.session import get_sessionmaker
+    from app.models import User
+
+    url, calls, status = admin_api
+    status["code"] = 500
+    sub = str(uuid.uuid4())
+    with _sb_client(monkeypatch, url, "service-role-key") as c:
+        h = {"Authorization": "Bearer " + _hs_token(url, sub)}
+        assert c.get("/api/me", headers=h).status_code == 200
+        assert c.delete("/api/me", headers=h).status_code == 204
+    assert len(calls) == 1
+    with get_sessionmaker()() as db:
+        assert db.scalars(select(User).where(User.auth_provider_id == sub)).first() is None
+
+
+def test_delete_everything_without_service_key_makes_no_admin_call(
+    migrated: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    admin_api: tuple[str, list[tuple[str, str, str]], dict[str, int]],
+) -> None:
+    url, calls, _ = admin_api
+    with _sb_client(monkeypatch, url, None) as c:
+        h = {"Authorization": "Bearer " + _hs_token(url, str(uuid.uuid4()))}
+        assert c.get("/api/me", headers=h).status_code == 200
+        assert c.delete("/api/me", headers=h).status_code == 204
+    assert calls == []
