@@ -443,3 +443,35 @@ docker compose, Playwright E2E, Vercel/Railway/Supabase configs, RUNBOOK).
   the moto S3 server fallback (a real HTTP S3 endpoint, but not MinIO). Next session: try `quay.io/minio/minio` or
   another S3 server image so CI exercises a second independent S3 implementation. This run-log line is on `build`
   only; the next session ships it to `main` with its own green run.
+
+## Session 13 — 2026-11-30 13:44–15:30 IST (Outcome 10 part 3: browser Supabase sign-in)
+
+Start: repo already cloned with push access. `build` (2eff20b, run 46314078434) was green but not yet on `main` →
+fast-forwarded `main` to 2eff20b. Outcome 10 gate re-checked by the full backend suite and the browser checks below.
+
+Delivered:
+- API: `/api/health.auth` (public Supabase URL + anon key in supabase mode, else null); `DELETE /api/me` also deletes
+  the Supabase sign-in account via the admin API when `SUPABASE_SERVICE_ROLE_KEY` is set (`delete_supabase_account`).
+- Frontend: `AuthProvider` in `lib/api.ts` (local sessions unchanged; uploads and `authed()` renew once on 401),
+  `lib/supabase-auth.ts` (supabase-js 2.119.2, PKCE, lazy-loaded), `components/auth-gate.tsx` + `app/studio/layout.tsx`
+  (sign-in screen: email → code or link, resend countdown, link errors; account bar with Sign out; deletion notice).
+- Test tooling: `scripts/e2e/auth_standin.py` (stdlib Supabase Auth stand-in; the real GoTrue binary was blocked in
+  this environment), `scripts/e2e/supabase-signin.cjs`; CI step in `smoke-production-layout`.
+- Tests: `backend/tests/test_supabase_auth.py` +5, `frontend/tests/auth.test.ts` (8).
+
+Commands and results:
+- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy` → clean.
+- `uv run pytest -q` (SQLite) → 328 passed, 4 skipped (Postgres-only) — all dots, no failures; the summary line didn't
+  print locally (process ended during teardown), CI's backend jobs are the authoritative count.
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean; 128 passed.
+- Supabase layout (stand-in + API `AUTH_MODE=supabase` + `npm start`): `node scripts/e2e/supabase-signin.cjs` →
+  SUPABASE SIGN-IN CHECK OK (26 checks); screenshots of sign-in (desktop, iPhone 13) looked at.
+- Local layout (SQLite): `scripts/smoke.sh` → SMOKE OK; `progress.cjs`, `teacher-mode.cjs` → OK; `practice.cjs` → one
+  run ended with an exception while the full pytest suite was loading the machine, then OK twice.
+- CI run 46384592634 (04d3e8d) on `build` → **green** (backend, backend-postgres, frontend, smoke,
+  smoke-production-layout incl. SUPABASE SIGN-IN CHECK OK). `main` fast-forwarded to 04d3e8d.
+  This run-log/status commit is on `build`; it ships to `main` after its own green run.
+
+Next: Outcome 11 — devcontainer (Codespaces), `docker compose up` (no Docker daemon here: verify in CI),
+Playwright E2E with fake webcam in CI, Vercel/Railway/Supabase configs + deployment/RUNBOOK.md (incl. adding
+`{{ .Token }}` to Supabase email templates).

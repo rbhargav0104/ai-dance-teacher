@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-30 ~02:45 IST (build session 12)_
+_Last updated: 2026-11-30 ~15:00 IST (build session 13)_
 
 ## Outcomes
 
@@ -17,10 +17,29 @@ _Last updated: 2026-11-30 ~02:45 IST (build session 12)_
 | 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. Gap: no third reference dance and no real wrong-limb fixture (synthetic tests cover wrong arm/elbow). |
 | 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Thresholds calibrated on 2 references only. |
 | 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
-| 10 | Production identity + durable infra | **tested (backend)** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability. Remaining: the browser's Supabase sign-in screen (supabase-js) for `AUTH_MODE=supabase` — next session, with Outcome 11's deploy configs. Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16 and an S3 server. |
+| 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
 | 11 | Stable deployment + full acceptance | planned | |
 
-States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Next: Outcome 10 — Postgres + durable worker, private storage adapter, multi-user isolation, rate limits, observability.
+States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Next: Outcome 11 — devcontainer (Codespaces), `docker compose up`, Playwright E2E with a fake webcam, Vercel/Railway/Supabase configs + deployment/RUNBOOK.md.
+
+### Outcome 10 — browser sign-in evidence (session 13)
+- *Browser* (`node scripts/e2e/supabase-signin.cjs`, CI job `smoke-production-layout` on Postgres + S3): real web app +
+  API with `AUTH_MODE=supabase`, real supabase-js, against `scripts/e2e/auth_standin.py` (test-only stand-in for the
+  Supabase Auth endpoints supabase-js uses; signs real HS256 tokens the API verifies). 26 checks: signed out → only the
+  sign-in screen, no local session and no studio API call; bad email / wrong code → clear messages; code → signed in,
+  `/api/me` = supabase; a dance added; session survives reload; a rejected access token is renewed once with the
+  refresh token; second account on iPhone 13 signs in through the emailed PKCE link (URL cleaned), sees an empty
+  library and gets 404 for the first account's dance; reused link → "expired"; link opened in another browser →
+  explained, stays signed out; Sign out → survives reload, no token left in storage; revoked refresh token → sign-in
+  screen; "Delete all my data" → signed out with a notice and the sign-in account deleted (admin lookup 404); no console
+  errors, no phone overflow.
+- *API* (`tests/test_supabase_auth.py`, +5): `/api/health.auth` carries only the public URL + anon key (never the
+  service-role key or JWT secret), null without an anon key and in local mode; `DELETE /api/me` calls the admin API with
+  the service-role key, still deletes all data when that call fails, makes no call without the key.
+- *Frontend unit* (`tests/auth.test.ts`, 8): provider token used, never `/api/session`; 401 → one renewal + one retry;
+  failed renewal → the 401 surfaces with no retry; signed out → no request; email validation, error mapping, URL
+  cleaning, link-error wording.
+- Local-mode regressions (dev layout, SQLite): `scripts/smoke.sh`, `progress.cjs`, `practice.cjs`, `teacher-mode.cjs` → OK.
 
 ### Outcome 10 exit gate — evidence ("one user cannot access another user's metadata or media; restarts do not lose or duplicate jobs")
 - *Whole backend suite on PostgreSQL 16*: `TEST_DATABASE_URL=… uv run pytest` → 304 passed (fresh schema per test,
@@ -445,6 +464,11 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
 - Server reports **LIMITED** (honestly): model verified + runtime installed, but the analysis pipeline isn't built yet.
 
 ## Known gaps / unverified
+
+- Sign-in (supabase mode): tested against a local stand-in of the Supabase Auth API, not hosted Supabase or the GoTrue
+  binary. Hosted Supabase's default magic-link email contains only the link; the code appears once `{{ .Token }}` is
+  added to the email templates (to go in deployment/RUNBOOK.md). Local dev (the owner's test path) uses anonymous
+  local sessions and never shows a sign-in screen.
 
 - Practice: not yet tried with a human on a real laptop webcam or phone camera (Safari records MP4 — code path exists,
   untested). Upload goes through the Next proxy (buffers in memory, see below).
