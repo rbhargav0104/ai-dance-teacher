@@ -334,13 +334,14 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 600
       - name: Smoke through the containers (real analysis by the worker container)
         run: scripts/wait-ready.sh && scripts/smoke.sh
-      - name: Browser checks against the containers (fake webcam fed real footage; report → repeat → progress)
+      - name: Browser checks against the containers (fake webcam; report → repeat → progress; spec §34 acceptance 1–18)
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
           mkdir -p /tmp/pw e2e-shots
           (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium)
           NODE_PATH=/tmp/pw/node_modules node scripts/e2e/practice.cjs e2e-shots/compose-practice
           NODE_PATH=/tmp/pw/node_modules node scripts/e2e/progress.cjs e2e-shots/compose-progress
+          NODE_PATH=/tmp/pw/node_modules node scripts/e2e/acceptance.cjs e2e-shots/compose-acceptance
       - name: Worker container stopped → LIMITED; started → READY; restart keeps data
         run: |
           docker compose stop worker

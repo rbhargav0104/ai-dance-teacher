@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-30 ~15:00 IST (build session 13)_
+_Last updated: 2026-12-01 ~03:30 IST (build session 14)_
 
 ## Outcomes
 
@@ -18,9 +18,39 @@ _Last updated: 2026-11-30 ~15:00 IST (build session 13)_
 | 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Thresholds calibrated on 2 references only. |
 | 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
 | 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
-| 11 | Stable deployment + full acceptance | planned | |
+| 11 | One-click owner testing + deployment prep (adapted) | **tested** | Codespaces dev container, `docker compose up` (production layout) and the spec §34 acceptance walk (items 1–18) all verified in CI (evidence below). Vercel/Railway/Supabase configs + `deployment/RUNBOOK.md` prepared, **not deployed** (no accounts, by design). Unverified: a real Codespace in the owner's account (CI runs the same dev container with the devcontainers CLI). |
 
-States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Next: Outcome 11 — devcontainer (Codespaces), `docker compose up`, Playwright E2E with a fake webcam, Vercel/Railway/Supabase configs + deployment/RUNBOOK.md.
+States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Next (Dec 4 plan, now early): acceptance on mobile + LIMITED in one place, visual QA pass, known-gaps cleanup, handover.
+
+### Outcome 11 — evidence (session 14, CI run 46509123099 on 4b36ac4 + the acceptance run noted in RUN_LOG)
+- *Codespaces path* (CI job `devcontainer`): `@devcontainers/cli@0.90.0 up` builds `.devcontainer/` (Python 3.12 image
+  + Node 22 feature + ffmpeg/EGL), runs the create hook (`scripts/setup.sh` + web build) and the start hook
+  (`scripts/start.sh`, background processes survive the hook) → inside the container `scripts/wait-ready.sh` → "studio:
+  ready", `scripts/smoke.sh` → SMOKE OK with real analysis (168 frames); re-running the start hook is idempotent. Locally:
+  fresh clone → `scripts/setup.sh` (34 s) → `scripts/start.sh` → SMOKE OK; restart and `stop` clean.
+- *`docker compose up`* (CI job `compose`): images built from `backend/Dockerfile` (model downloaded + SHA-256 verified
+  in the build) and `frontend/Dockerfile`; Postgres 16 + API + separate worker + web; `up --wait` returns only when the
+  worker is healthy (= studio READY). Against the containers: SMOKE OK, `practice.cjs` (fake webcam fed real footage),
+  `progress.cjs`, `acceptance.cjs`; worker stopped → LIMITED "The analysis worker isn't running." → started → READY;
+  `docker compose restart` keeps the user's dance.
+- *Spec §34 acceptance* (`scripts/e2e/acceptance.cjs`, items 1–18 in one browser flow, ~90 s locally, 3 consecutive
+  passes): real 15.97 s upload through the UI → analysed (192/192 frames) → debugger frame-steps to the API frame →
+  3 suggested sections → boundary moved 5.667 → 6.167 s persists after reload → loop never passes the section end,
+  0.5× measured at 0.50× real time, mirror, ‹/› step one analysed frame → real attempt (`boy_late_0_4s`) → both videos
+  play in sync (max error 0.006 s, learner 0.42 s behind) → scores/confidence/coverage on screen = stored report, twice
+  identical → timing note "about 0.4 s behind" → Replay stays in its window → weakest section practised with a real cut
+  → history/progress/dashboard = API → UI deletes → every resource and old media link 404 → another session 404 on live
+  and deleted data. Honest limits: this fixture yields one correction (the manifest guarantees only that one) and no
+  "clearly weakest" section for the coach (section scores 92.4/92.5/92.4), so the script follows the score card's
+  lowest section; LIMITED is checked by the `smoke` and `compose` jobs, not in this script; desktop only.
+- *Cross-origin production mode* (web built with `NEXT_PUBLIC_API_URL`, browser → API directly, as on Vercel + Railway):
+  `progress.cjs` + `practice.cjs` OK locally (87 CORS preflights at the API), CI `smoke` job step.
+- *Deployment configs* (`tests/test_deployment_config.py`, 7 tests): every key in `deployment/production.env.example` is
+  a real setting; filled in it passes the production safety checks, unfilled it is refused; Railway configs use the
+  tested Dockerfile/commands; compose runs a separate worker on Postgres with only the local-only password.
+- *Bug found by the acceptance walk and fixed*: a new visitor's first studio page created **two** anonymous sessions
+  (parallel first requests each called `POST /api/session`; last one won), so the first upload could land in a session
+  the page then dropped. Now single-flight (`createSessionOnce`), regression test in `frontend/tests/api.test.ts`.
 
 ### Outcome 10 — browser sign-in evidence (session 13)
 - *Browser* (`node scripts/e2e/supabase-signin.cjs`, CI job `smoke-production-layout` on Postgres + S3): real web app +
@@ -506,13 +536,17 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
 - Joint angles are 2-D (image plane); world landmarks are stored but not yet used. Yaw is experimental and labelled so.
 - Library cards don't show the new poster thumbnail yet (Outcome 3 thumbnails).
 - Outcome 10 not yet checked against a real Supabase project (none exists; owner supplies no accounts): auth is tested
-  with real JWKS-signed tokens, RLS with a Supabase-style `auth.uid()` on Postgres 16, storage on moto's S3 server (CI
-  couldn't pull the pinned MinIO image). The browser has no Supabase sign-in screen yet (`AUTH_MODE=supabase` needs it
-  before a deployment; planned next session).
+  with real JWKS-signed tokens, RLS with a Supabase-style `auth.uid()` on Postgres 16, storage on moto's S3 server
+  (MinIO images can no longer be pulled from Docker Hub or quay.io on the runner).
+- Outcome 11: nothing deployed (Vercel/Railway/Supabase need the owner's accounts; RUNBOOK is ~30 min of configuration).
+  The Codespace itself hasn't been opened in the owner's account; CI builds and runs the identical dev container.
+  Container builds couldn't be run in the build sandbox (every registry blocked) — CI is the only place they're built.
 - After a worker *crash* the API may say READY for up to 30 s (the dead worker's presence row ages out); jobs queued in
   that window wait for the next worker. Rate-limit and metrics counters are per database / per process respectively.
-- Next's proxy buffers upload bodies in memory (limit raised to MAX_UPLOAD_MB+1). Fine for one user in dev/Codespaces;
-  production should send uploads straight to the API or to signed storage uploads (Outcome 10/11).
+- Next's proxy buffers upload bodies in memory (limit raised to MAX_UPLOAD_MB+1). Fine for one user in dev/Codespaces/
+  compose; production sends uploads straight to the API (cross-origin, `NEXT_PUBLIC_API_URL`; tested in CI).
+- The score card tags a "weakest" section even on a 0.1-point difference, while the coach (3-point gap) says none is
+  clearly weaker — a wording inconsistency, not a wrong number.
 - Originals in codecs browsers can't play (e.g. HEVC .mov) play from the canonical copy once analysed; before analysis they show a message.
 - No full-body reference fixture yet (licence-verified). Best lead without a verifiable licence is recorded in docs/SOURCING.md.
 - SQLite returns naive timestamps (UTC by convention); Postgres keeps tz.
@@ -529,41 +563,10 @@ _None. The owner only tests. Sessions source every asset themselves (see `docs/S
 
 ## How Bhargav can test right now
 
-The one-click Codespaces path lands on Dec 3. Until then (Outcome 10 is server infrastructure — its proof is the
-`backend-postgres` and `smoke-production-layout` CI jobs, which boot PostgreSQL + private S3 storage + a separate
-analysis worker and analyse a real dance end to end):
-1. Open the repo's **Actions** tab → latest **CI** run. The *smoke* job runs the Teacher Mode and Practice browser checks;
-   download the **teacher-mode-screenshots** artifact (practice screenshots are in its `practice/` folder).
-2. Optional, on a machine with Node 20+, [uv](https://docs.astral.sh/uv/) and ffmpeg (Linux also: `libegl1 libgles2 libgl1`):
-   `scripts/setup.sh && scripts/dev.sh`, then
-   - http://localhost:3000/studio?demo=1 → **Use this sample** → wait ~10 s for the analysis → the 3D avatar appears;
-   - press play: you hear/see "5, 6, 7, 8", then the avatar dances the section at 0.5× while the video plays small in the
-     corner and the coach bar captions (and speaks) the measured cue. Try 0.25×, **Mirror** off, **Side** / **3/4**, drag to
-     orbit, **Video ⤢** to swap, **Voice** off; the legs are ghosted with a "not tracked in this video" label because the
-     sample crops them;
-   - **Mark complete** → **Next section**; **Edit sections** still lets you drag/split boundaries;
-   - on a phone (same Wi-Fi, http://<laptop-ip>:3000) the stage switches to a tall layout;
-   - **Practise this section** → Turn on camera → Record → dance along with the corner video → Stop → Use this take →
-     ~10 s later you and the reference play side by side with skeletons; the reference follows your moves along the
-     measured alignment (**Same time** switches to the clock); above the timing facts the **score card** shows your
-     score out of 100 with pose / timing / sequence / joint angles / rhythm, what each was measured from, how much was
-     compared and how confident it is ("low confidence" or no number at all when tracking was poor); tap a
-     "Moment to replay" to jump both videos there; "Timing & sides" lists measured facts (late/early, pace,
-     mirrored, missed or untracked passages) and **See how moves were paired** opens the alignment view.
-     **Coach notes** below the score list what to fix, when ("Straighten your left elbow more — about 75° straighter"),
-     with **Replay** (plays that moment on both videos) and **Pause on it**; your skeleton is coloured green / yellow /
-     red / grey by how close each body part was. To see a known mistake, upload `fixtures/attempts/girl_left_arm_out.mp4`
-     (wrong left arm at 0:08) or `girl_left_arm_out_mirrored.mp4` (told about your right arm) as a full-dance attempt.
-   - **AI coach + progress**: upload `fixtures/attempts/girl_late_0_4s.mp4`, then `girl_good.mp4` as full-dance attempts →
-     the second attempt's **AI coach** card says how many points you gained ("+6 vs your last attempt" on our test machine) and what improved (timing); tap **Practise …**
-     → the practice page opens on that target; **Your progress** at the bottom shows each attempt as a point; `/studio`
-     shows latest / best / attempts and a ring per dance. **Your data** (bottom of `/studio`) sets how long attempt videos
-     are kept and **Delete all my data** wipes everything.
-   - **Two dancers**: upload `fixtures/multi/duo_girl_left.mp4` from the repo → **Analyze Choreography** → "Who should we
-     follow?" → tap either dancer → ~10 s later the avatar and sections follow only that person; **Follow someone else**
-     switches. (Camera needs localhost or https; on a phone over
-     plain http use **Upload a video** instead.)
+**Two clicks:** open https://codespaces.new/rbhargav0104/ai-dance-teacher?quickstart=1 → **Create codespace** → wait for
+the first build (≈5–8 min) → the app opens on port 3000. Full walkthrough, plus test videos you can upload instead of
+dancing: [`docs/TESTING.md`](docs/TESTING.md). With Docker on your own machine: `docker compose up --build` →
+http://localhost:3000.
 
-## Owner testing path (target)
-- **GitHub Codespaces:** repo page → Code → Codespaces → Create. The devcontainer installs everything, downloads the model, seeds the demo, and starts the app on a forwarded HTTPS URL (webcam works).
-- **Local alternative:** `docker compose up`, then open http://localhost:3000.
+Evidence without running anything: repo **Actions** tab → latest **CI** run → artifacts **compose-screenshots**
+(`compose-acceptance/`, `compose-practice/`, `compose-progress/`) and **teacher-mode-screenshots**.

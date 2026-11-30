@@ -203,3 +203,21 @@ Append new entries at the bottom. Format: date — decision — reason.
   subset of the Supabase Auth HTTP API supabase-js uses (OTP, verify by code and by link, PKCE exchange, refresh
   rotation, logout, admin delete), signing real HS256 tokens the API verifies like Supabase's. Test tooling only; it is
   never used by the app. Verified against hosted Supabase: not yet.
+- 2026-12-01 — Outcome 11 owner testing: two one-command paths. **Codespaces** (primary, 2 clicks): a dev container
+  that runs the dev layout (SQLite, in-process worker, production `next build`) started in the background by
+  `scripts/start.sh` on every Codespace start; only port 3000 is forwarded (private HTTPS URL → camera works; Next
+  proxies /api). **`docker compose up`**: the production layout (Postgres 16, API, separate worker, web) from the same
+  `backend/Dockerfile` Railway would build, local sign-in only. The pose model is downloaded and SHA-256-verified inside
+  the image build, never committed. Both are verified in CI (`compose`, `devcontainer` jobs) because this build
+  environment can't pull any container base image (all registries blocked).
+- 2026-12-01 — Production web → API is **cross-origin** (`NEXT_PUBLIC_API_URL` = Railway API URL) rather than through
+  the Next `/api` rewrite, because Vercel caps function request bodies far below our 200 MB upload limit. CORS was
+  already an explicit allowlist; the cross-origin build is browser-tested in CI (`smoke` → cross-origin check).
+- 2026-12-01 — Compose worker health = the API reports READY (which requires a live worker heartbeat + model), so
+  `docker compose up --wait` returns only when analysis actually works.
+- 2026-12-01 — Deployment configs are kept honest by `tests/test_deployment_config.py`: every key in
+  `deployment/production.env.example` must be a real setting, the filled-in file must pass the production safety
+  checks and the unfilled one must be refused; Railway configs must use the tested Dockerfile and commands.
+- 2026-12-01 — Local anonymous sessions are created single-flight in the browser: the studio's parallel first requests
+  share one `POST /api/session` (before: each created one and the last write won, splitting a new visitor's first
+  calls across identities). Found by the §34 acceptance walk.

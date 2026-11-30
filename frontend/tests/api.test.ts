@@ -22,6 +22,20 @@ describe("authed requests", () => {
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer t1");
   });
 
+  it("concurrent first requests share one new session", async () => {
+    const fetchMock = vi.fn((path: string) =>
+      Promise.resolve(path === "/api/session" ? json(session("only"), 201) : json(me)),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await Promise.all([getMe(), getMe(), getMe()]);
+    const created = fetchMock.mock.calls.filter((c) => c[0] === "/api/session");
+    expect(created).toHaveLength(1);
+    const auths = fetchMock.mock.calls
+      .filter((c) => c[0] === "/api/me")
+      .map((c) => (c as unknown as [string, RequestInit & { headers: Record<string, string> }])[1].headers.Authorization);
+    expect(auths).toEqual(["Bearer only", "Bearer only", "Bearer only"]);
+  });
+
   it("on 401 refreshes the local session once and retries once", async () => {
     window.localStorage.setItem("adt.session.v1", "stale");
     const expired = json({ error: { code: "session_expired", message: "x" }, request_id: null }, 401);

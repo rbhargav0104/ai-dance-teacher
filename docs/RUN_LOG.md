@@ -475,3 +475,33 @@ Commands and results:
 Next: Outcome 11 — devcontainer (Codespaces), `docker compose up` (no Docker daemon here: verify in CI),
 Playwright E2E with fake webcam in CI, Vercel/Railway/Supabase configs + deployment/RUNBOOK.md (incl. adding
 `{{ .Token }}` to Supabase email templates).
+
+## Session 14 — 2026-12-01 01:44–03:40 IST (Outcome 11: one-click owner testing, deployment prep, §34 acceptance)
+
+Start: `main` = `build` = e7ef32d, CI green on both. Previous gate re-checked by CI on this session's first push
+(backend 339 on Postgres, all jobs green). Fresh clone → `scripts/setup.sh` → OK in 34 s.
+
+Delivered:
+- `backend/Dockerfile` (API + worker, model SHA-256-verified at build), `frontend/Dockerfile`, `.dockerignore`s,
+  `docker-compose.yml` (Postgres 16 + API + worker + web; worker healthy = studio READY).
+- `.devcontainer/` (Codespaces: Python 3.12 image, Node 22 feature, ffmpeg/EGL; create = setup + build; start =
+  `scripts/start.sh`), `scripts/start.sh` (background start/stop, idempotent), `scripts/wait-ready.sh`.
+- `deployment/`: `production.env.example`, Railway `api.json`/`worker.json`, Supabase `storage.sql` + email template,
+  `frontend/vercel.json`, `RUNBOOK.md`. `docs/TESTING.md` (owner guide), README "How to test (2 clicks)".
+- `backend/tests/test_deployment_config.py` (7). `scripts/e2e/acceptance.cjs` (spec §34 items 1–18, written by a
+  delegated agent and reviewed). Fix: single-flight local session creation (`frontend/lib/api.ts`) + regression test.
+- CI: `compose` job, `devcontainer` job, cross-origin browser check in `smoke`, MinIO tried from quay.io too.
+
+Commands and results:
+- `cd backend && uv run pytest tests/test_deployment_config.py tests/test_config.py` → 12 passed; ruff/format/mypy clean.
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run` → clean, 129 passed.
+- `scripts/start.sh` → "studio: ready"; `scripts/smoke.sh` → SMOKE OK; second start idempotent; `start.sh stop` clean.
+- Cross-origin build (`NEXT_PUBLIC_API_URL=http://localhost:8000`): `progress.cjs` → PROGRESS CHECK OK, `practice.cjs`
+  → PRACTICE CHECK OK, 87 OPTIONS preflights in the API log.
+- `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK ×3 consecutive (~92 s each) after the session fix.
+- `docker compose config -q` → OK (no daemon images locally: every registry is blocked here, so builds run in CI only).
+- CI run 46505711046 (500f53a): compose failed (`up --wait` rejects a service with no healthcheck), devcontainer failed
+  (base image's expired Yarn apt key); everything else green. Fixed → CI run 46509123099 (4b36ac4) **green** on all 7
+  jobs (devcontainer: SMOKE OK inside; compose: SMOKE, practice, progress OK, worker stop → LIMITED → READY, restart
+  keeps data; smoke incl. cross-origin check). `main` fast-forwarded to 4b36ac4. MinIO still unpullable (Docker Hub +
+  quay.io both denied) → moto fallback.

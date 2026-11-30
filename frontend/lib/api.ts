@@ -99,8 +99,19 @@ async function createSession(): Promise<string> {
   return session.token;
 }
 
+// The studio's first render fires several requests at once; without this they would each create
+// their own anonymous session (last write wins), splitting a new visitor's first calls across
+// identities. One creation in flight at a time; everyone waits for it.
+let creating: Promise<string> | null = null;
+function createSessionOnce(): Promise<string> {
+  creating ??= createSession().finally(() => {
+    creating = null;
+  });
+  return creating;
+}
+
 async function ensureToken(): Promise<string> {
-  return memoryToken ?? readToken() ?? createSession();
+  return memoryToken ?? readToken() ?? createSessionOnce();
 }
 
 /**
@@ -123,7 +134,7 @@ export const localAuth: AuthProvider = {
   async renew() {
     memoryToken = null;
     writeToken(null);
-    return createSession();
+    return createSessionOnce();
   },
   async afterAccountDeleted() {
     clearSession();
