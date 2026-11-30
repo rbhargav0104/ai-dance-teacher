@@ -510,3 +510,4 @@ Commands and results:
   weakest section among equal scores (92.4 ×3). Fixed the underlying inconsistency instead: the score card now uses the
   coach's 3-point `SECTION_GAP` (`frontend/lib/score.ts`, +1 unit test), and the script requires card = coach.
   Locally: vitest 130 passed, lint/typecheck clean, `acceptance.cjs` → ACCEPTANCE CHECK OK (96 s), `progress.cjs` → OK.
+- CI run 46519687794 (efdae71) on `build` → **green** on all 7 jobs (compose: SMOKE OK, PRACTICE / PROGRESS / ACCEPTANCE CHECK OK). `main` fast-forwarded to efdae71. This line ships to `main` with the next session's green run.
