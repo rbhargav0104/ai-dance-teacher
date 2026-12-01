@@ -11,7 +11,7 @@ A private computer-vision dance coach: upload choreography, see it broken into t
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/rbhargav0104/ai-dance-teacher?quickstart=1)
 
 1. Click the badge → **Create codespace**.
-2. Wait for the first build (≈5–8 min); the app opens on port 3000 by itself.
+2. Wait for the first build (a few minutes); the app opens on port 3000 by itself.
 
 What to try, and test videos you can upload instead of dancing: [`docs/TESTING.md`](docs/TESTING.md).
 With Docker instead: `docker compose up --build` → http://localhost:3000 (PostgreSQL + API + worker + web).

@@ -4,8 +4,8 @@
   "features": {
     "ghcr.io/devcontainers/features/node:1": { "version": "22" }
   },
-  // MediaPipe analysis is CPU-bound: 4 cores keeps a 15 s clip to well under a minute.
-  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  // No hostRequirements: the default machine (2 cores) is the one GitHub allocates fastest and most reliably.
+  // Analysis of a 15 s clip takes longer on 2 cores but still finishes; pick 4 cores when creating if you prefer.
   // Installs everything, downloads + verifies the pose model, migrates and builds the web app (once).
   "postCreateCommand": "bash .devcontainer/post-create.sh",
   // Starts the API and the web app in the background on every Codespace start.

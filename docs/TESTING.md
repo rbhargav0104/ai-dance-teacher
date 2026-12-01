@@ -5,8 +5,8 @@ You only need a GitHub account (the one that owns this repo). Nothing to install
 ## Option A — GitHub Codespaces (2 clicks, recommended)
 
 1. Open **https://codespaces.new/rbhargav0104/ai-dance-teacher?quickstart=1** and press **Create codespace**
-   (4-core machine; it is covered by the free monthly Codespaces hours).
-2. Wait for the first build (about 5–8 minutes the first time: it installs everything, downloads and
+   (the default 2-core machine is fine and is covered by the free monthly Codespaces hours).
+2. Wait for the first build (a few minutes the first time: it installs everything, downloads and
    verifies the pose model, and builds the web app). When the app is up, a browser tab opens on port 3000.
    If it doesn't: **Ports** tab → port **3000 · AI Dance Teacher** → globe icon.
 

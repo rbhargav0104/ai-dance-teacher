@@ -564,7 +564,7 @@ _None. The owner only tests. Sessions source every asset themselves (see `docs/S
 ## How Bhargav can test right now
 
 **Two clicks:** open https://codespaces.new/rbhargav0104/ai-dance-teacher?quickstart=1 → **Create codespace** → wait for
-the first build (≈5–8 min) → the app opens on port 3000. Full walkthrough, plus test videos you can upload instead of
+the first build (a few minutes) → the app opens on port 3000. Full walkthrough, plus test videos you can upload instead of
 dancing: [`docs/TESTING.md`](docs/TESTING.md). With Docker on your own machine: `docker compose up --build` →
 http://localhost:3000.
 
