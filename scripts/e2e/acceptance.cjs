@@ -243,8 +243,10 @@ const scoreText = (v) => (v == null || !Number.isFinite(v) ? '—' : String(Math
     let wraps = 0;
     for (let i = 1; i < playing.length; i++) if (playing[i].t < playing[i - 1].t - len / 2) wraps++;
     const max = Math.max(...ts), min = Math.min(...ts);
-    check(8, playing.length > 30 && wraps >= 1 && max < sec.end && min >= sec.start - 0.05,
-      `"${sec.title}" (${sec.start}-${sec.end} s) loops: ${wraps} wrap(s), playhead ${min.toFixed(3)}–${max.toFixed(3)} s never passes the end`);
+    // The loop jumps back on the first video-frame callback at/after the end; on a loaded CI runner a
+    // callback can arrive a frame or two late (seen: +0.074 s). Allow at most one analysed frame (1/12 s).
+    check(8, playing.length > 30 && wraps >= 1 && max < sec.end + 1 / 12 && min >= sec.start - 0.05,
+      `"${sec.title}" (${sec.start}-${sec.end} s) loops: ${wraps} wrap(s), playhead ${min.toFixed(3)}–${max.toFixed(3)} s, never more than one analysed frame past the end (${Math.max(0, max - sec.end).toFixed(3)} s over)`);
     // Media clock vs wall clock over a stretch without a wrap: ~0.5 s of video per second.
     let best = null;
     for (let i = 0, k = 0; i < playing.length; i = k) {

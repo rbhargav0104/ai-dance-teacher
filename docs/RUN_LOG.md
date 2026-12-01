@@ -512,3 +512,7 @@ Commands and results:
   Locally: vitest 130 passed, lint/typecheck clean, `acceptance.cjs` → ACCEPTANCE CHECK OK (96 s), `progress.cjs` → OK.
 - CI run 46519687794 (efdae71) on `build` → **green** on all 7 jobs (compose: SMOKE OK, PRACTICE / PROGRESS / ACCEPTANCE CHECK OK). `main` fast-forwarded to efdae71. This line ships to `main` with the next session's green run.
 - 2026-12-01 (owner live): first Codespace sat on "Setting up your codespace" with no log output. Dropped the dev container's 4-core `hostRequirements` so GitHub can allocate its default machine.
+- CI run 46602427093 (09a6141): all green except `compose` → acceptance [8] loop check: playhead reached 10.491 s on a
+  section ending at 10.417 s (+74 ms, a late frame callback on the loaded runner; never seen locally). The check now
+  allows one analysed frame (1/12 s) and prints the overshoot. Known limit: the section loop can show up to ~2 video
+  frames of the next section on a busy machine.
