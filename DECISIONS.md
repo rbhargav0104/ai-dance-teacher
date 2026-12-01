@@ -221,3 +221,11 @@ Append new entries at the bottom. Format: date — decision — reason.
 - 2026-12-01 — Local anonymous sessions are created single-flight in the browser: the studio's parallel first requests
   share one `POST /api/session` (before: each created one and the last write won, splitting a new visitor's first
   calls across identities). Found by the §34 acceptance walk.
+- 2026-12-02 — Alignment `align-2`: reference and attempt are downsampled with ONE shared stride (the larger of the two
+  needed to fit `max_frames`), recorded in the report and reused by scoring/feedback. `align-1` thinned only the side
+  over the cap, turning a 0.4 s-late 30 s attempt into a 2:1 warp. Version bumped so stored alignments recompute.
+- 2026-12-02 — Third reference is full-body Pexels 7571381 (Pexels License, credited by the source repo). Committed as
+  a trimmed 720×720 test fixture like the Mixkit clips; it is also offered as a sample, so the sample chip now says
+  "openly licensed stock footage" (licence per clip on its card) instead of naming Mixkit.
+- 2026-12-02 — LIMITED / OFFLINE are verified in a real browser against the compose stack by stopping the worker / API
+  containers (`honest-states.cjs`), not only by `/api/health` checks.

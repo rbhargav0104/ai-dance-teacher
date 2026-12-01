@@ -21,6 +21,7 @@ FIX = ROOT / "fixtures"
 OUT = FIX / "attempts"
 GIRL = "mixkit_girl_earphones_28306"
 BOY = "mixkit_boy_funny_28289"
+MAN = "pexels_man_dancing_7571381"  # full body, 720x720 square
 GREEN = "0x5fd900"  # close to the clips' chroma backdrop, so padding reads as more studio
 
 # Small, fast-to-analyse learner clips: 640x360 H.264, 24 fps, no audio.
@@ -120,6 +121,40 @@ VARIANTS += [
     # The "different dance" for the boy reference is girl_good itself (no extra file).
 ]
 
+# Full-body reference (feet visible): the square clip is scaled to 360x360 and centred on a
+# 640x360 frame in the studio's light grey, so the learner clips keep the same size as the others.
+MAN_BASE = "scale=360:360,pad=640:360:140:0:color=0xd4d4cc,fps=24"
+VARIANTS += [
+    {
+        "id": "man_good",
+        "reference": MAN,
+        "vf": MAN_BASE,
+        "relationship": "the full-body performance re-encoded at 640x360: upper bound for the "
+        "full-body reference; legs tracked, no corrections.",
+    },
+    {
+        "id": "man_late_0_4s",
+        "reference": MAN,
+        "vf": f"{MAN_BASE},tpad=start_duration=0.4:start_mode=clone",
+        "relationship": "the full-body performance starting 0.4 s late: pose similar to man_good, "
+        "timing clearly lower; feedback says 'behind'.",
+    },
+    # A real wrong-LEG error: from 23.5 s to 25.0 s the dancer stands on a straight left leg
+    # (knee ~167 deg). Rows below his hips (y >= 212 of 360) are replaced by the same rows
+    # 3.75 s later, where he is in a deep squat (knees ~90 deg) with his hips at the same place
+    # (within 2.5 % of the frame, measured by the real pipeline on the reference). Pixels only.
+    {
+        "id": "man_knees_bent",
+        "reference": MAN,
+        "base": MAN_BASE,
+        "splice": {"y": 212, "start": 23.5, "end": 25.0, "from_offset": 3.75},
+        "vf": MAN_BASE,
+        "relationship": "23.5-25.0 s: the learner's legs are in a deep squat (spliced from "
+        "27.25-28.75 s) while the reference stands on a straight left leg; the rest is the real "
+        "performance. Feedback should name a knee / leg around 23.5-25 s.",
+    },
+]
+
 # A real wrong-limb error (Outcome 8): from 8.0 s to 9.75 s the part of the frame to the
 # right of the dancer's torso (x >= 425 of 640: her LEFT arm, she faces the camera) is
 # replaced by the same region 8 s earlier, where that arm is held out to the side with a
@@ -147,24 +182,29 @@ VARIANTS += [
 ]
 
 
-def splice_region(src: Path, dest: Path, spec: dict[str, float]) -> str:
-    """Replace the columns x >= spec.x in [start, end) with the same columns from
-    `from_offset` seconds earlier/later, on the BASE-scaled frames (needs numpy)."""
+def splice_region(src: Path, dest: Path, spec: dict[str, float], base: str = BASE) -> str:
+    """Replace the columns x >= spec.x (or the rows y >= spec.y) in [start, end) with the same
+    pixels from `from_offset` seconds earlier/later, on the `base`-scaled frames (needs numpy)."""
     import numpy as np
 
     w, h, fps = 640, 360, 24
     raw = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(src), "-vf", BASE,
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(src), "-vf", base,
          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         check=True, capture_output=True,
     ).stdout
     frames = np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3).copy()
     orig = frames.copy()
-    x = int(spec["x"])
     shift = round(float(spec["from_offset"]) * fps)
     for i in range(len(frames)):
         if float(spec["start"]) <= i / fps < float(spec["end"]):
-            frames[i][:, x:] = orig[i + shift][:, x:]
+            if "y" in spec:
+                y = int(spec["y"])
+                frames[i][y:, :] = orig[i + shift][y:, :]
+            else:
+                x = int(spec["x"])
+                frames[i][:, x:] = orig[i + shift][:, x:]
+    region = f"rows y>={int(spec['y'])}" if "y" in spec else f"columns x>={int(spec['x'])}"
     if spec.get("hflip"):
         frames = np.ascontiguousarray(frames[:, :, ::-1])
     subprocess.run(
@@ -173,8 +213,8 @@ def splice_region(src: Path, dest: Path, spec: dict[str, float]) -> str:
         input=frames.tobytes(), check=True,
     )
     return (
-        f"ffmpeg -i {src.name} -vf \"{BASE}\" -f rawvideo -pix_fmt rgb24 - | numpy: columns "
-        f"x>={x} for {spec['start']}-{spec['end']} s taken from {spec['from_offset']} s away | "
+        f"ffmpeg -i {src.name} -vf \"{base}\" -f rawvideo -pix_fmt rgb24 - | numpy: "
+        f"{region} for {spec['start']}-{spec['end']} s taken from {spec['from_offset']} s away | "
         f"{'then flipped horizontally | ' if spec.get('hflip') else ''}"
         f"ffmpeg -f rawvideo -pix_fmt rgb24 -s {w}x{h} -r {fps} -i -"
     )
@@ -205,7 +245,7 @@ def build(variant: dict[str, object], refs: dict[str, dict[str, object]]) -> dic
     src = FIX / str(refs[src_id]["file"])
     dest = OUT / f"{variant['id']}.mp4"
     if "splice" in variant:
-        transform = splice_region(src, dest, variant["splice"])  # type: ignore[arg-type]
+        transform = splice_region(src, dest, variant["splice"], str(variant.get("base", BASE)))  # type: ignore[arg-type]
     elif variant["id"] == "girl_missing_middle":
         # [0-5 s] + 4 s hold of the 5 s frame + [9-14 s]
         fc = (

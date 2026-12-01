@@ -129,7 +129,7 @@ REF = clip()
 
 def run(learner: AlignSeq, ref: AlignSeq = REF, **kw: object) -> dict[str, object]:
     out = align(ref, learner, **kw)  # type: ignore[arg-type]
-    assert out["version"] == "align-1"
+    assert out["version"] == "align-2"
     return out
 
 
@@ -423,3 +423,25 @@ def test_recording_that_stops_early_is_reported() -> None:
     assert isinstance(warp, dict)
     assert warp["attempt_ended_early_s"] == pytest.approx(3.0, abs=0.35)
     assert run(clip())["warp"]["attempt_ended_early_s"] == 0  # type: ignore[index]
+
+
+def test_a_slightly_longer_attempt_shares_the_reference_stride() -> None:
+    """A learner just over the frame cap (here 61 frames vs a 60-frame cap) must not be
+    thinned to half the reference's rate: both sides use one stride (align-2)."""
+    cfg = AlignConfig(max_frames=60)
+    ref = clip(5.0)  # 60 frames
+    late = clip(5.0 + 0.4, time_map=lambda t: max(0.0, t - 0.4))  # 65 frames, 0.4 s late
+    out = align(ref, late, cfg=cfg)
+    assert out["downsample_stride"] == {"reference": 2, "learner": 2}
+    assert out["reference_frames"] == 30 and out["learner_frames"] == 33
+    assert out["status"] == "aligned"
+    # Every compared pair advances in step: the late start shows as an offset, not a 2:1 warp.
+    timing = out["timing"]
+    assert isinstance(timing, dict)
+    assert timing["speed_ratio"] == pytest.approx(1.0, abs=0.05)
+    assert timing["median_offset_s"] == pytest.approx(0.4, abs=0.1)
+    # Unchanged below the cap.
+    assert align(clip(4.0), clip(4.0), cfg=cfg)["downsample_stride"] == {
+        "reference": 1,
+        "learner": 1,
+    }

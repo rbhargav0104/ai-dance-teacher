@@ -138,7 +138,7 @@ def test_real_attempts_align_with_invariance_and_sensitivity(
         if name == "boy_wrong_dance":
             continue
         assert a["status"] == "aligned" and a["scorable"] is True, (name, a["status"])
-        assert a["version"] == "align-1"
+        assert a["version"] == "align-2"
     wrong = cost("boy_wrong_dance")
 
     # Invariance. "gap" = share of the distance from the good attempt to a different dance.

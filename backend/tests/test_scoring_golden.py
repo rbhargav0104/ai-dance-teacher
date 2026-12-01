@@ -21,7 +21,11 @@ from tests.test_practice_analysis import ATTEMPTS, attempt
 from tests.test_reference_analysis import auth, real, run_jobs  # noqa: F401
 
 MANIFEST = ATTEMPTS.parent / "fixture_manifest.json"
-REFERENCES = {"girl": "mixkit_girl_earphones_28306", "boy": "mixkit_boy_funny_28289"}
+REFERENCES = {
+    "girl": "mixkit_girl_earphones_28306",
+    "boy": "mixkit_boy_funny_28289",
+    "man": "pexels_man_dancing_7571381",
+}
 
 pytestmark = pytest.mark.skipif(not ATTEMPTS.is_dir(), reason="attempt fixtures missing")
 
@@ -202,7 +206,7 @@ def test_golden_scoring_relationships_on_real_footage(
 
     # Every report: versioned, bounded, evidence-linked, coverage block present.
     for key, r in reports.items():
-        assert r["version"] == "score-1" and r["alignment_version"] == "align-1", key
+        assert r["version"] == "score-1" and r["alignment_version"] == "align-2", key
         assert r["weights"]["pose"] == 0.30
         for v in [r["overall"], *r["components"].values()]:
             assert v is None or 0 <= v <= 100, key

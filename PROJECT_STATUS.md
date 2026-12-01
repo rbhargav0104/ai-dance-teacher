@@ -1,13 +1,13 @@
 # Project status
 
-_Last updated: 2026-12-01 ~14:40 IST (build session 15)_
+_Last updated: 2026-12-02 ~04:00 IST (build session 16)_
 
 ## Outcomes
 
 | # | Outcome | State | Notes |
 |---|---|---|---|
 | 0 | Engineering foundation | **tested** | Exit gate met: clean clone → `scripts/setup.sh` → `scripts/dev.sh` → health + session + /me reachable directly and via the web proxy (`scripts/smoke.sh`). CI runs the same boot smoke. |
-| 1 | Robust private reference intake | **tested** | Exit gate met (see below). Gap: no licence-verified *full-body* reference clip found yet — both committed samples crop the dancer above the knees. |
+| 1 | Robust private reference intake | **tested** | Exit gate met (see below). Session 16: first licence-verified **full-body** reference committed (Pexels 7571381, feet visible; 3rd sample "Full-body studio groove"). |
 | 2 | Real reference pose + debugger | **tested** | Exit gate met (evidence below). Delivered a session early. Postgres `SKIP LOCKED` claiming deferred to Outcome 10 as planned. |
 | 3 | Teachable sections | **tested** | Exit gate met (evidence below). Avatar retargeting maths started (`frontend/lib/avatar/retarget.ts`, unit-tested). |
 | 4 | Teacher Mode — **3D AI avatar teacher with voice** | **tested** | Exit gate (A1) met on desktop + iPhone 13 (evidence below), a day early. Unverified: real spoken audio (headless browsers have the API, not speakers) and GPU frame rate on real devices. Optional v2 skinned avatar not started. |
@@ -15,12 +15,33 @@ _Last updated: 2026-12-01 ~14:40 IST (build session 15)_
 | 6 | Normalized alignment | **tested** | Exit gate met on real footage (evidence below). |
 | A2 | Choose the dancer (multi-person videos) | **tested** | Amendment exit gate met on real composited footage + Playwright desktop/mobile (evidence below). Scores follow automatically once Outcome 7 exists. |
 | 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. Gap: no third reference dance and no real wrong-limb fixture (synthetic tests cover wrong arm/elbow). |
-| 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Thresholds calibrated on 2 references only. |
+| 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Session 16: first real **leg** correction checked (spliced squat → "Straighten your left knee"). Known gap: false arm corrections on the full-body clip (see Known gaps). |
 | 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
 | 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
 | 11 | One-click owner testing + deployment prep (adapted) | **tested** | Codespaces dev container, `docker compose up` (production layout) and the spec §34 acceptance walk (items 1–18) all verified in CI (evidence below). Vercel/Railway/Supabase configs + `deployment/RUNBOOK.md` prepared, **not deployed** (no accounts, by design). Unverified: a real Codespace in the owner's account (CI runs the same dev container with the devcontainers CLI). |
 
-States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Next: acceptance on mobile + LIMITED in one place, remaining known-gaps cleanup, handover.
+States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Session 16 (Dec 2 early): honest-state browser check (LIMITED / RECOVER / OFFLINE, desktop + iPhone 13) in CI; full-body reference + 3 attempt fixtures; alignment `align-2` fix for attempts longer than 30 s. Next: fix false arm corrections on self-occluded arms (full-body clip), handover.
+
+### Session 16 — evidence (2026-12-02)
+- *Honest states in the browser* (`scripts/e2e/honest-states.cjs`, CI `compose` job on the containers, CI run 46740451742
+  green; locally on API + external worker + web): worker stopped → the open page flips to LIMITED by itself (~14 s), the
+  panel names the API's reason; a dance and an attempt uploaded now are stored, never queued or scored (no score/coach
+  elements, API 503 `analysis_unavailable`, report 409); earlier real sections still shown; iPhone 13 fits → worker
+  started → pages flip to READY by themselves, "Analyse now" / "Analyze Choreography" run the real pipeline on what was
+  stored → API stopped → OFFLINE pill, "The studio is offline" with no library/scores, "Try again" → READY, library
+  intact. Fixed from the screenshots: "isn't running.. We won't" (double full stop) — `asSentence` + unit test.
+- *Full-body reference* (`fixtures/references/pexels_man_dancing_7571381.mp4`, Pexels 7571381 by Antoni Shkraba,
+  Pexels License, from `eaviles/Ollin` which credits it; 720×720, 25 fps, 29.96 s): real pipeline 360/360 valid frames,
+  feet visible 87 %, no `cropped_body` warning, knees/ankles measured in > 85 % of frames
+  (`test_full_body_sample_measures_the_legs`). Learn Mode shows full legs on the avatar and knee instructions.
+- *Attempt fixtures* (`man_good`, `man_late_0_4s`, `man_knees_bent` — rows below the hips 23.5–25 s spliced from a
+  deep squat 3.75 s later, where the hips are within 2.5 % of the same place). Golden (`SCORE_DEBUG=1`): man_good 95.3,
+  late 87.3 (timing 76, sequence 97.5), knees_bent → "Straighten your left knee more — about 55° straighter"
+  (left_leg, 23.6–25.0 s). New manifest claims: man-late-timing/pose/sequence, fb-man-late, fb-man-knee.
+- *Bug found and fixed — `align-2`*: alignment capped each side at 360 frames independently, so a 30.4 s attempt against
+  a 30 s dance was thinned to half the reference's rate (sequence 45, confidence 0.75, half the moments compared). Both
+  sides now share one stride (recorded in the alignment; scoring/feedback reuse it). Version bumped to `align-2`
+  (stored alignments recompute). Unit test `test_a_slightly_longer_attempt_shares_the_reference_stride`.
 
 ### Visual QA — session 15 (`node scripts/e2e/visual-qa.cjs`, CI step in `smoke`)
 - Landing, studio, dance, debugger, practice and attempt review at 1440×900 and iPhone 13 with the sample analysed by the
@@ -532,6 +553,10 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   the dancer faces the camera; labelled experimental. Boundary tuning is checked on 2 real clips + synthetic sequences.
 - While editing, chips whose boundaries moved show no thumbnail until saved (server regenerates them).
 
+- Feedback on the full-body clip: the same performance re-encoded at 640×360 (`man_good`) still gets up to 6 arm
+  corrections (e.g. right elbow 40° vs 90° at 6.7–7.9 s) where the arm is folded across the white hoodie or in front of
+  the face: MediaPipe reads these self-occluded arms differently at 360 px than at 720 px, with visibility ≈ 0.97 on both
+  sides, so the visibility gate can't catch it. No `no_corrections` claim exists for `man_good` until this is fixed.
 - Feedback: thresholds (20°/35° angles, 12°/25° tilt, 0.2 s/0.3 s timing, 6 % pace) calibrated on 2 references (legs
   cropped, so no knee/hip notes have been seen on real footage) + variants; not rated by a human teacher. Tilt is judged
   in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice; splices at 4–5.75 s lost body tracking on the

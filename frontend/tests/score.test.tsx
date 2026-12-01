@@ -8,7 +8,7 @@ import type { ScoreReport, SectionScore } from "@/lib/types";
 
 const report = (over: Partial<ScoreReport> = {}): ScoreReport => ({
   version: "score-1",
-  alignment_version: "align-1",
+  alignment_version: "align-2",
   status: "scored",
   overall: 84.4,
   components: { pose: 88.2, timing: 76.0, sequence: 91.0, joint_angles: 80.0, rhythm: null },

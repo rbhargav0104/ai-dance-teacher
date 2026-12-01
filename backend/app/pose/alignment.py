@@ -40,7 +40,7 @@ from app.pose import landmarks as L
 FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
 
-ALIGN_VERSION = "align-1"
+ALIGN_VERSION = "align-2"  # align-2: both sides downsampled with one shared stride
 
 # Joints compared for shape and motion (MediaPipe indices).
 COMPARE_JOINTS: tuple[int, ...] = L.MAJOR
@@ -203,11 +203,19 @@ def window(seq: AlignSeq, lo: float, hi: float) -> AlignSeq:
     )
 
 
-def downsample(seq: AlignSeq, max_frames: int) -> tuple[AlignSeq, int]:
+def shared_stride(n_ref: int, n_learner: int, max_frames: int) -> int:
+    """One stride for BOTH sequences, so a compared pair always spans the same time step:
+    a 31 s attempt against a 30 s dance must not be thinned to half the reference's rate."""
+    return max(1, math.ceil(n_ref / max_frames), math.ceil(n_learner / max_frames))
+
+
+def downsample(seq: AlignSeq, max_frames: int, stride: int | None = None) -> tuple[AlignSeq, int]:
+    """Every `stride`-th frame (default: just enough to fit `max_frames`)."""
     n = len(seq)
-    if n <= max_frames:
+    if stride is None:
+        stride = max(1, math.ceil(n / max_frames))
+    if stride <= 1:
         return seq, 1
-    stride = math.ceil(n / max_frames)
     idx = np.arange(0, n, stride)
     return (
         AlignSeq(
@@ -593,8 +601,9 @@ def align(
     `status` 'aligned' or an honest reason why not ('insufficient_reference',
     'insufficient_tracking', 'out_of_band')."""
     cfg = cfg or AlignConfig()
-    ref, ref_stride = downsample(ref, cfg.max_frames)
-    learner, l_stride = downsample(learner, cfg.max_frames)
+    stride = shared_stride(len(ref), len(learner), cfg.max_frames)
+    ref, ref_stride = downsample(ref, cfg.max_frames, stride)
+    learner, l_stride = downsample(learner, cfg.max_frames, stride)
     base: dict[str, Any] = {
         "version": ALIGN_VERSION,
         "config": asdict(cfg),

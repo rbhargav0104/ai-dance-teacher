@@ -23,6 +23,7 @@ MODEL = REPO_ROOT / "models" / "pose_landmarker_full.task"
 REFS = REPO_ROOT / "fixtures" / "references"
 GIRL = REFS / "mixkit_girl_earphones_28306.mp4"
 BOY = REFS / "mixkit_boy_funny_28289.mp4"
+FULL_BODY_ID = "pexels_man_dancing_7571381"  # feet visible throughout
 pytestmark = pytest.mark.skipif(
     not MODEL.is_file() or not shutil.which("ffmpeg"), reason="pose model / ffmpeg missing"
 )
@@ -165,6 +166,33 @@ def test_sample_reference_yields_aligned_skeleton_and_features(
     poster = real.get(f"/api/projects/{pid_s}/media/poster", headers=auth).json()
     assert poster["content_type"] == "image/jpeg"
     assert real.get(poster["url"]).content[:2] == b"\xff\xd8"
+
+
+def test_full_body_sample_measures_the_legs(real: TestClient, auth: dict[str, str]) -> None:
+    """The full-body reference (Pexels 7571381): knees, ankles and feet measured on real footage."""
+    res = real.post("/api/projects/sample", headers=auth, json={"sample_id": FULL_BODY_ID})
+    assert res.status_code == 201, res.text
+    pid = res.json()["id"]
+    assert run_jobs() == 1
+    p = real.get(f"/api/projects/{pid}", headers=auth).json()
+    assert p["status"] == "analyzed", p
+    ref = p["reference"]
+    assert (ref["canonical_width"], ref["canonical_height"]) == (720, 720)
+    assert "cropped_body" not in ref["warnings"]  # feet are in frame here: no cropped-body warning
+    poses = real.get(f"/api/projects/{pid}/poses", headers=auth).json()
+    q = poses["quality"]
+    assert q["coverage"] > 0.95 and q["feet_visible_fraction"] > 0.75, q
+    valid = [f for f in poses["frames"] if f["valid"]]
+    assert len(valid) == pytest.approx(30 * 12, abs=4)
+    for joint in ("left_knee", "right_knee", "left_ankle", "right_ankle"):
+        vals = [f["data"]["angles"][joint] for f in valid if f["data"]["angles"][joint] is not None]
+        assert len(vals) > 0.75 * len(valid), joint
+        assert max(vals) - min(vals) > 40, joint  # real leg movement, not a static stance
+    lm = [f["data"]["landmarks"] for f in valid]
+    # Ankles below hips in (nearly) every frame: the legs are tracked, not hallucinated upwards.
+    assert sum(m[27][1] > m[23][1] and m[28][1] > m[24][1] for m in lm) > 0.95 * len(lm)
+    sections = real.get(f"/api/projects/{pid}/segments", headers=auth).json()["sections"]
+    assert len(sections) >= 3
 
 
 def test_multi_person_clip_asks_who_to_follow(

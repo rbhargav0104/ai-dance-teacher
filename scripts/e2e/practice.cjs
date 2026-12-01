@@ -154,7 +154,7 @@ const Y4M = path.join(OUT, 'fake-camera.y4m');
     await page.getByTestId('alignment-summary').waitFor({ timeout: 30000 });
     const alRes = await j(await fetch(WEB + `/api/practice-sessions/${attemptId}/alignment`, { headers: H }));
     const al = alRes.alignment;
-    check(al.version === 'align-1' && typeof al.status === 'string', `alignment computed: ${al.status}, mean distance ${al.summary && al.summary.mean_cost}, mirror ${al.mirror && al.mirror.chosen}`);
+    check(al.version === 'align-2' && typeof al.status === 'string', `alignment computed: ${al.status}, mean distance ${al.summary && al.summary.mean_cost}, mirror ${al.mirror && al.mirror.chosen}`);
     const follow = page.getByTestId('review-follow-path');
     const hasFollow = (await follow.count()) > 0;
     check(hasFollow === (al.status === 'aligned'), 'matched-moves toggle offered exactly when moves were paired');

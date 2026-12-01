@@ -355,7 +355,7 @@ export function ProjectView() {
         <StatusChip status={p.status} />
         {p.is_demo && (
           <span className="rounded-full bg-lime/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-lime">
-            Sample clip · Mixkit Free License
+            Sample clip · openly licensed stock footage
           </span>
         )}
       </div>

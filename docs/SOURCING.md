@@ -69,6 +69,17 @@ Lead found 2026-11-24: `alexandremendoncaalvaro/CorridorKey-Runtime` → `assets
   `mixkit-three-funny-multicoloured-men-dancing-...-44877` in `ashleyjthomas/RELKIND/study2/`). Next ideas: search
   `"contemporary-dancer"`, `"dancer-in-a-studio"`, `"ballet" mixkit mp4`, and Pexels native names (`-hd_1920_1080_25fps.mp4`) next to "danc".
 
+### Findings 2026-12-02 (full-body reference found)
+- **Committed** `fixtures/references/pexels_man_dancing_7571381.mp4` — Pexels 7571381 (Antoni Shkraba, Pexels License)
+  from `eaviles/Ollin` (credited in its THIRD-PARTY-NOTICES.md). Locked-off camera, plain studio, feet visible in
+  every sampled frame; real pipeline: 360/360 valid frames, feet visible 87 %, knees/ankles measured. Found by
+  searching the Pexels **ID** (`7571381 mp4`) after spotting it in a pose repo — searching IDs works better than names.
+- Runner-up: `CorridorTech/PoseCap` `tests/fixtures/video/dance_fast_indoor_1280x720_30fps.mp4` (Pexels 6003772,
+  credited in its SOURCES.json) — full body but only 10 s and ends sitting on a sofa.
+- Rejected this round: jimmyeao/Trippin (silhouettes only), lucataco/open-source-higgsfield (AI character swap),
+  keijiro/unity-movenet-coreml (downloaded at runtime), noahcao/FAB (6 s), Chronicles-of-AI/AI-kosh (no licence ID),
+  Torpass/tridi, QeekOw/media-pose-arduino-test (videos git-ignored), Riad-Attou/kinetrace (overlay renders only).
+
 Aim for 3 references with different motion (e.g. arm-heavy, footwork/travel, pauses). Trim/transcode to 15–30 s, ≤720p, before committing to `fixtures/references/`.
 Record source repo, path, commit SHA, original source and license in `fixtures/fixture_manifest.json` and `fixtures/LICENSES.md`.
 Avoid clips with copyrighted music where possible; strip audio from fixtures if licensing is unclear.

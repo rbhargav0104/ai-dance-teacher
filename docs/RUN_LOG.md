@@ -544,3 +544,31 @@ Commands and results:
   fast-forwarded to 4befc38. This line ships to `main` with the next green run.
 
 Next: acceptance on mobile + LIMITED in one flow, remaining known gaps (back/forward stale-state audit), handover (Dec 4).
+
+## Session 16 — 2026-12-02 01:44–~04:05 IST (honest states in the browser, full-body reference, align-2)
+
+Start: `main` = 4befc38, `build` = d8fb950 (CI green on both). Fresh `scripts/setup.sh` → OK (54 s).
+
+Delivered:
+- `scripts/e2e/honest-states.cjs` (+ CI step in `compose`): READY → worker stopped → LIMITED (nothing analysed or
+  scored, API refuses) → worker back → READY, stored uploads analysed for real → API stopped → OFFLINE → retry; desktop +
+  iPhone 13. Fix: doubled full stop in the Limited note (`asSentence`, unit test).
+- Full-body reference `pexels_man_dancing_7571381` (found by a delegated search; licence + frames checked by me) as
+  fixture + 3rd sample; `man_good`, `man_late_0_4s`, `man_knees_bent` attempts (`make_attempt_fixtures.py` now splices
+  rows too; existing attempts byte-identical); golden + feedback claims; `test_full_body_sample_measures_the_legs`.
+- `align-2`: shared downsampling stride (bug: attempts > 30 s were compared at half rate). Sample chip wording.
+
+Commands and results:
+- `node scripts/e2e/honest-states.cjs` (local API + external worker + web) → first run 2 script bugs (wrong analysis
+  route, "Your dances" heading is always shown) → fixed → HONEST STATES CHECK OK ×2.
+- CI run 46740451742 (9066f25) on `build` → **green** on all 7 jobs (compose: HONEST STATES CHECK OK). `main`
+  fast-forwarded to 9066f25.
+- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy` → clean.
+- `uv run pytest` (SQLite, junit) → 341 tests, 0 failures, 0 errors, 4 skipped (Postgres-only).
+- `SCORE_DEBUG=1 uv run pytest -s tests/test_scoring_golden.py` → passed; man_late 75.8 → 87.3 (sequence 45 → 97.5)
+  after align-2; girl/boy numbers unchanged.
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run` → clean, 131 passed.
+- Screenshots looked at: LIMITED studio/project/attempt (desktop + iPhone 13), Learn Mode on the full-body sample
+  (desktop + iPhone 13: full legs on the avatar, knee instructions, no overflow).
+
+Next: false arm corrections on self-occluded arms in the full-body clip (see PROJECT_STATUS Known gaps), then handover.

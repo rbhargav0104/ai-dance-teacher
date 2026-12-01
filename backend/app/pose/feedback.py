@@ -1,7 +1,7 @@
 """Timestamped, actionable feedback from measured differences (spec 19–20, Outcome 8).
 
 Pure and deterministic. Inputs are exactly what the versioned scorer used: the two stored
-comparison sequences, the `align-1` alignment and the `score-1` report. Every item is a
+comparison sequences, the `align-2` alignment and the `score-1` report. Every item is a
 cluster of *measured* per-pair differences (joint angles, torso lean, timestamps, motion
 energy) with its evidence, never a template picked at random. No language model is involved.
 
@@ -35,7 +35,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from app.pose.alignment import COMPARE_ANGLES, AlignConfig, AlignSeq, downsample
-from app.pose.scoring import BODY_PARTS, PairDetails, pair_details, rebuild_learner
+from app.pose.scoring import (
+    BODY_PARTS,
+    PairDetails,
+    alignment_stride,
+    pair_details,
+    rebuild_learner,
+)
 
 FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
@@ -799,7 +805,7 @@ def feedback(
         }
     d = pair_details(ref, learner, alignment)
     acfg = AlignConfig(**alignment["config"]) if "config" in alignment else AlignConfig()
-    rseq, _ = downsample(ref, acfg.max_frames)
+    rseq, _ = downsample(ref, acfg.max_frames, alignment_stride(alignment, "reference"))
     lseq = rebuild_learner(learner, alignment)
     rep = _rep_indices(alignment, lseq)
     with warnings.catch_warnings():

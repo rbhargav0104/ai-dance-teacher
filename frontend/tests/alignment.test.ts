@@ -24,7 +24,7 @@ function frame(ref_t: number, learner_t: number, extra: Partial<AlignmentFrame> 
 
 function aligned(frames: AlignmentFrame[], extra: Partial<Alignment> = {}): Alignment {
   return {
-    version: "align-1",
+    version: "align-2",
     status: "aligned",
     scorable: true,
     reference_frames: frames.length,

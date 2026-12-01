@@ -50,6 +50,32 @@
       "framing": "Single dancer, fixed camera, flat green-screen background. Visible: head, shoulders, both arms and hands, torso, hips, upper thighs (jeans); in sampled frames (~0.5 s, 8 s, 15.5 s) the frame cuts around mid-thigh, so knees, ankles and feet are not visible. He shifts left/centre/right across the frame.",
       "notes": "Motion: playful arm swings and hip grooves with side-to-side stepping (steps inferred from body travel; feet out of frame), bent-knee bouncing posture. Source 59.94 fps reduced to 30 fps. Use as a second cropped-body reference with more lateral travel than 28306. Full clip kept (15.97 s).",
       "title": "Green-screen bounce (sample)"
+    },
+    {
+      "id": "pexels_man_dancing_7571381",
+      "file": "references/pexels_man_dancing_7571381.mp4",
+      "sha256": "9a2662ca5bc3c99ca3c3cd97679bb961889fa79a91ad8ad29e081aa59590d6e9",
+      "bytes": 1088196,
+      "width": 720,
+      "height": 720,
+      "fps": 25,
+      "duration": 29.96,
+      "source": {
+        "repo": "eaviles/Ollin",
+        "path": "Sources/OllinSamplePhotos/Resources/dance.mp4",
+        "ref": "2084a67822cf3e64eb00d825e20ba7bd75642dfb",
+        "download_url": "https://raw.githubusercontent.com/eaviles/Ollin/2084a67822cf3e64eb00d825e20ba7bd75642dfb/Sources/OllinSamplePhotos/Resources/dance.mp4",
+        "downloaded": "2026-12-02",
+        "original_sha256": "7b894e259239ed83af9492815f15cfd755035260222a08b6ce634230e7649e47",
+        "credit_evidence": "THIRD-PARTY-NOTICES.md line 332 of that commit: 'dance.mp4: Video of a Man Dancing by Antoni Shkraba. https://www.pexels.com/video/video-of-a-man-dancing-7571381/ (Pexels License). Cut to its first thirty seconds and to a square, scaled to 960, sound removed.'"
+      },
+      "original_source": "Pexels video 7571381, 'Video of a Man Dancing' by Antoni Shkraba (https://www.pexels.com/video/video-of-a-man-dancing-7571381/)",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/",
+      "transform": "ffmpeg -i dance.mp4 -an -t 29.96 -vf \"scale=720:720,fps=25\" -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart -map_metadata -1 pexels_man_dancing_7571381.mp4",
+      "framing": "Single dancer (white hoodie, black trousers, trainers), locked-off camera, plain light-grey studio. FULL BODY incl. both feet visible in every sampled frame (14 frames, 0–30 s); head close to the top edge around 0 s and 25 s but never cut.",
+      "notes": "First full-body reference: contemporary/street moves with lunges, leg lifts, crouches and turns (some side and three-quarter views), so knees, ankles and feet are measured on real footage. Source is already a 960x960 square cut of the first 30 s; scaled to 720x720.",
+      "title": "Full-body studio groove (sample)"
     }
   ],
   "attempts": [
@@ -227,6 +253,54 @@
       "transform": "ffmpeg -i mixkit_boy_funny_28289.mp4 -vf \"scale=640:360,fps=24,tpad=start_duration=0.4:start_mode=clone\" -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 boy_late_0_4s.mp4",
       "expected_relationship": "the boy performance starting 0.4 s late: pose similar to boy_good, timing component clearly lower.",
       "license": "Mixkit Free License",
+      "generated_by": "scripts/make_attempt_fixtures.py"
+    },
+    {
+      "id": "man_good",
+      "file": "attempts/man_good.mp4",
+      "reference": "pexels_man_dancing_7571381",
+      "derived_from": "pexels_man_dancing_7571381",
+      "sha256": "b82695ff903762deb1c5653a0f638ab089a4caf31320bee3de0aa371b9ef0e4d",
+      "bytes": 310365,
+      "width": 640,
+      "height": 360,
+      "duration": 29.958,
+      "fps": 24,
+      "transform": "ffmpeg -i pexels_man_dancing_7571381.mp4 -vf \"scale=360:360,pad=640:360:140:0:color=0xd4d4cc,fps=24\" -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 man_good.mp4",
+      "expected_relationship": "the full-body performance re-encoded at 640x360: upper bound for the full-body reference; legs tracked, no corrections.",
+      "license": "Pexels License",
+      "generated_by": "scripts/make_attempt_fixtures.py"
+    },
+    {
+      "id": "man_late_0_4s",
+      "file": "attempts/man_late_0_4s.mp4",
+      "reference": "pexels_man_dancing_7571381",
+      "derived_from": "pexels_man_dancing_7571381",
+      "sha256": "11d16e20648d873c60a6abd5f5508252c94ed333cc138bb89ae5bf79e37ebcb2",
+      "bytes": 311034,
+      "width": 640,
+      "height": 360,
+      "duration": 30.375,
+      "fps": 24,
+      "transform": "ffmpeg -i pexels_man_dancing_7571381.mp4 -vf \"scale=360:360,pad=640:360:140:0:color=0xd4d4cc,fps=24,tpad=start_duration=0.4:start_mode=clone\" -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 man_late_0_4s.mp4",
+      "expected_relationship": "the full-body performance starting 0.4 s late: pose similar to man_good, timing clearly lower; feedback says 'behind'.",
+      "license": "Pexels License",
+      "generated_by": "scripts/make_attempt_fixtures.py"
+    },
+    {
+      "id": "man_knees_bent",
+      "file": "attempts/man_knees_bent.mp4",
+      "reference": "pexels_man_dancing_7571381",
+      "derived_from": "pexels_man_dancing_7571381",
+      "sha256": "58c7b5d8c7d0b6182a2180f76ce1da172d6ac66e18836b152f647f16747b9bb7",
+      "bytes": 321662,
+      "width": 640,
+      "height": 360,
+      "duration": 29.958,
+      "fps": 24,
+      "transform": "ffmpeg -i pexels_man_dancing_7571381.mp4 -vf \"scale=360:360,pad=640:360:140:0:color=0xd4d4cc,fps=24\" -f rawvideo -pix_fmt rgb24 - | numpy: rows y>=212 for 23.5-25.0 s taken from 3.75 s away | ffmpeg -f rawvideo -pix_fmt rgb24 -s 640x360 -r 24 -i - -an -c:v libx264 -preset medium -crf 28 -pix_fmt yuv420p -threads 1 -movflags +faststart -map_metadata -1 man_knees_bent.mp4",
+      "expected_relationship": "23.5-25.0 s: the learner's legs are in a deep squat (spliced from 27.25-28.75 s) while the reference stands on a straight left leg; the rest is the real performance. Feedback should name a knee / leg around 23.5-25 s.",
+      "license": "Pexels License",
       "generated_by": "scripts/make_attempt_fixtures.py"
     },
     {
@@ -549,6 +623,37 @@
       "b": "boy_late_0_4s",
       "margin": 30,
       "claim": "Second reference: a different dance scores at least 30 below the late attempt."
+    },
+    {
+      "id": "man-late-timing",
+      "reference": "man",
+      "type": "drops_more",
+      "a": "man_late_0_4s",
+      "b": "man_good",
+      "metric": "timing",
+      "than": "pose",
+      "margin": 15,
+      "claim": "Full-body reference, 0.4 s late: timing drops at least 15 points more than pose."
+    },
+    {
+      "id": "man-late-pose",
+      "reference": "man",
+      "type": "within",
+      "a": "man_late_0_4s",
+      "b": "man_good",
+      "metric": "pose",
+      "margin": 5,
+      "claim": "Full-body reference, 0.4 s late: pose stays within 5 of good."
+    },
+    {
+      "id": "man-late-sequence",
+      "reference": "man",
+      "type": "within",
+      "a": "man_late_0_4s",
+      "b": "man_good",
+      "metric": "sequence",
+      "margin": 5,
+      "claim": "A 30.4 s attempt against a 30 s dance is compared at the same frame step on both sides (align-2): a late start keeps its sequence score (was 45 under align-1, when the attempt alone was thinned to half rate)."
     }
   ],
   "feedback_relations": [
@@ -711,6 +816,34 @@
       ],
       "min_cover_s": 2.5,
       "claim": "... but a 'couldn't see you' note covering it."
+    },
+    {
+      "id": "fb-man-late",
+      "reference": "man",
+      "type": "item",
+      "a": "man_late_0_4s",
+      "category": "timing",
+      "delta": [
+        0.3,
+        0.6
+      ],
+      "claim": "Full-body reference: starting 0.4 s late is reported as a timing correction (late)."
+    },
+    {
+      "id": "fb-man-knee",
+      "reference": "man",
+      "type": "item",
+      "a": "man_knees_bent",
+      "category": "joint_angle",
+      "body_part": "left_leg",
+      "reference_body_part": "left_leg",
+      "mirrored": false,
+      "within": [
+        23.25,
+        25.25
+      ],
+      "claim": "The spliced deep squat (23.5-25.0 s) under a straight standing left leg is reported as a LEFT-leg (knee) joint-angle correction in that window - the first leg correction checked on real footage - or the window is honestly reported as not judged.",
+      "or_untracked_cover_s": 1.0
     }
   ]
 }

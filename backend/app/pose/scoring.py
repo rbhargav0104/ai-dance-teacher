@@ -163,11 +163,17 @@ def _pair_fit(rp: FloatArray, up: FloatArray, cfg: AlignConfig) -> tuple[FloatAr
     return out, int(both.sum())
 
 
+def alignment_stride(alignment: dict[str, Any], side: str) -> int | None:
+    """The stride the alignment report recorded for `side` (None: recompute as before)."""
+    got = (alignment.get("downsample_stride") or {}).get(side)
+    return got if isinstance(got, int) and got >= 1 else None
+
+
 def rebuild_learner(learner: AlignSeq, alignment: dict[str, Any]) -> AlignSeq:
     """The learner sequence exactly as the alignment compared it (downsampled, body-size
     scaled, mirrored when that interpretation was chosen)."""
     cfg = AlignConfig(**alignment["config"]) if "config" in alignment else AlignConfig()
-    lseq, _ = downsample(learner, cfg.max_frames)
+    lseq, _ = downsample(learner, cfg.max_frames, alignment_stride(alignment, "learner"))
     lseq = scaled(lseq, float(alignment.get("body_size_factor") or 1.0))
     if (alignment.get("mirror") or {}).get("chosen") == "mirrored":
         lseq = mirrored(lseq)
@@ -177,7 +183,7 @@ def rebuild_learner(learner: AlignSeq, alignment: dict[str, Any]) -> AlignSeq:
 def pair_details(ref: AlignSeq, learner: AlignSeq, alignment: dict[str, Any]) -> PairDetails:
     """Residuals of the alignment's representative pair per reference frame."""
     acfg = AlignConfig(**alignment["config"]) if "config" in alignment else AlignConfig()
-    rseq, _ = downsample(ref, acfg.max_frames)
+    rseq, _ = downsample(ref, acfg.max_frames, alignment_stride(alignment, "reference"))
     lseq = rebuild_learner(learner, alignment)
     frames: list[dict[str, Any]] = alignment["frames"]
     n = len(frames)

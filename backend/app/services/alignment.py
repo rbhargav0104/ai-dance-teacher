@@ -30,7 +30,7 @@ from app.models import (
 log = logging.getLogger("app.alignment")
 
 # Mirrors app.pose.alignment.ALIGN_VERSION without importing numpy.
-ALIGN_VERSION = "align-1"
+ALIGN_VERSION = "align-2"
 
 
 def _stamp(dt: datetime | None) -> str:
