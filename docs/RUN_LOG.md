@@ -538,3 +538,9 @@ Commands and results:
 - `node scripts/e2e/practice.cjs` → FAILED "full-dance attempt shows the per-section breakdown" (sections 93.4/91.4, gap
   < 3 → whole breakdown hidden since efdae71) → fixed → PRACTICE CHECK OK.
 - `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK (102 s).
+- CI run 46604929076 (c356ff8, owner-live commits) → **green** on all 7 jobs → `main` fast-forwarded to c356ff8 (the
+  Codespaces quick-start link now uses the dev container without the 4-core requirement).
+- CI run 46608503592 (4befc38) on `build` → **green** on all 7 jobs, incl. the new visual QA step in `smoke` → `main`
+  fast-forwarded to 4befc38. This line ships to `main` with the next green run.
+
+Next: acceptance on mobile + LIMITED in one flow, remaining known gaps (back/forward stale-state audit), handover (Dec 4).
