@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, chooseSubject, deleteProject, getMedia, getPoses, getProject, mediaHref, startAnalysis } from "@/lib/api";
 import { formatBytes, formatDuration, warningLabel } from "@/lib/media";
+import { asSentence } from "@/lib/studio-state";
 import { followingSummary } from "@/lib/subject";
 import type { PosesResponse, Project } from "@/lib/types";
 
@@ -303,7 +304,7 @@ export function ProjectView() {
               <p id="analysis-note" className="mt-3 text-sm text-muted" role="status">
                 {analysisMsg ??
                   (analysisOff
-                    ? `Analysis is off in Limited mode${view.detail ? `: ${view.detail}` : ""}. We won't show made-up results.`
+                    ? `Analysis is off in Limited mode${view.detail ? `: ${asSentence(view.detail)}` : "."} We won't show made-up results.`
                     : "Finds the dancer's pose in every frame (about 10–30 seconds for a short clip).")}
               </p>
             </div>

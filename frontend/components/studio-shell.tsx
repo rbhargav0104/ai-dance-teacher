@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { addSample, ApiError, deleteProject, getProgress, listProjects, listSamples } from "@/lib/api";
+import { asSentence } from "@/lib/studio-state";
 import type { HealthResponse, ProgressResponse, Project, Sample } from "@/lib/types";
 
 import { ProgressTotals } from "./dance-progress";
@@ -93,7 +94,7 @@ export function StudioShell() {
           {view.state === "LIMITED" && (
             <Panel tone="amber" title="Limited mode — upload and manage only">
               <p>
-                {view.detail} Upload, preview and delete work now; analysis stays off until it
+                {asSentence(view.detail)} Upload, preview and delete work now; analysis stays off until it
                 really works — nothing here is simulated.
               </p>
             </Panel>

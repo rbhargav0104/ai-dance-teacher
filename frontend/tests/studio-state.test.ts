@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveStudioView } from "@/lib/studio-state";
+import { asSentence, deriveStudioView } from "@/lib/studio-state";
 
 import { health } from "./fixtures";
 
@@ -37,5 +37,14 @@ describe("deriveStudioView", () => {
       state: "READY",
       canAnalyze: true,
     });
+  });
+});
+
+describe("asSentence", () => {
+  it("ends a server reason with exactly one full stop", () => {
+    expect(asSentence("The analysis worker isn't running.")).toBe("The analysis worker isn't running.");
+    expect(asSentence("Model file missing")).toBe("Model file missing.");
+    expect(asSentence("  Odd spacing .. ")).toBe("Odd spacing.");
+    expect(asSentence("")).toBe("");
   });
 });

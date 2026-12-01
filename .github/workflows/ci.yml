@@ -344,6 +344,11 @@ jobs:
           NODE_PATH=/tmp/pw/node_modules node scripts/e2e/practice.cjs e2e-shots/compose-practice
           NODE_PATH=/tmp/pw/node_modules node scripts/e2e/progress.cjs e2e-shots/compose-progress
           NODE_PATH=/tmp/pw/node_modules node scripts/e2e/acceptance.cjs e2e-shots/compose-acceptance
+      - name: Honest states in the browser (worker stopped → LIMITED, nothing invented → READY again; API stopped → OFFLINE → retry)
+        run: |
+          STOP_WORKER="docker compose stop worker" START_WORKER="docker compose start worker" \
+          STOP_API="docker compose stop api" START_API="docker compose start api" \
+          NODE_PATH=/tmp/pw/node_modules node scripts/e2e/honest-states.cjs e2e-shots/compose-honest-states
       - name: Worker container stopped → LIMITED; started → READY; restart keeps data
         run: |
           docker compose stop worker

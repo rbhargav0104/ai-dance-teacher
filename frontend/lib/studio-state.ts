@@ -56,3 +56,9 @@ export function deriveStudioView(result: HealthResult): StudioView {
     canUpload: true,
   };
 }
+
+/** `text` as one sentence ending in exactly one full stop (server reasons may or may not end in one). */
+export function asSentence(text: string): string {
+  const t = text.trim().replace(/[.\s]+$/, "");
+  return t ? `${t}.` : "";
+}
