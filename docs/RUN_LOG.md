@@ -572,3 +572,6 @@ Commands and results:
   (desktop + iPhone 13: full legs on the avatar, knee instructions, no overflow).
 
 Next: false arm corrections on self-occluded arms in the full-body clip (see PROJECT_STATUS Known gaps), then handover.
+- CI run 46749972107 (bb98a75) on `build` → **green** on all 7 jobs (backend incl. golden with the full-body claims,
+  backend-postgres, compose incl. HONEST STATES + ACCEPTANCE). `main` fast-forwarded to bb98a75. This line ships to
+  `main` with the next session's green run.
