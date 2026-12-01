@@ -14,6 +14,7 @@ import {
   scoreText,
   scoreTone,
   sectionExtremes,
+  SECTION_GAP,
   statusHeadline,
   weightText,
   type ScoreTone,
@@ -76,6 +77,8 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
   const tone = scoreTone(r.overall);
   const warnings = r.warnings.map((w) => SCORE_WARNINGS[w]).filter(Boolean);
   const extremes = sectionExtremes(r.sections);
+  // The breakdown shows whenever two sections were scored; strongest/weakest only past the gap.
+  const showSections = (r.sections ?? []).filter((s) => s.status === "scored" && s.overall != null).length >= 2;
   const worst = r.moments?.worst ?? [];
   const best = r.moments?.best ?? null;
 
@@ -152,9 +155,9 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
         </div>
       </div>
 
-      {numbers && (extremes || worst.length > 0 || best) && (
-        <div className={`grid grid-cols-1 gap-4 border-t border-line p-6 ${extremes ? "md:grid-cols-2" : ""}`}>
-          {extremes && (
+      {numbers && (showSections || worst.length > 0 || best) && (
+        <div className={`grid grid-cols-1 gap-4 border-t border-line p-6 ${showSections ? "md:grid-cols-2" : ""}`}>
+          {showSections && (
             <div className="min-w-0" data-testid="score-sections">
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">By section · measured</p>
               <ul className="mt-2 space-y-1.5 text-sm">
@@ -162,8 +165,8 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
                   <li key={s.id ?? s.start} className="flex items-baseline justify-between gap-3">
                     <span className="truncate text-ink">
                       {s.title ?? "Section"} <span className="font-mono text-[11px] text-muted">{formatClock(s.start)}–{formatClock(s.end)}</span>
-                      {s === extremes.strongest && <span className="ml-2 text-xs text-lime">strongest</span>}
-                      {s === extremes.weakest && <span className="ml-2 text-xs text-amber">weakest</span>}
+                      {s === extremes?.strongest && <span className="ml-2 text-xs text-lime">strongest</span>}
+                      {s === extremes?.weakest && <span className="ml-2 text-xs text-amber">weakest</span>}
                     </span>
                     <span className={`font-display font-semibold ${s.overall == null ? "text-muted" : TONE_TEXT[scoreTone(s.overall)]}`}>
                       {s.status === "scored" ? scoreText(s.overall) : "too little data"}
@@ -171,6 +174,11 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
                   </li>
                 ))}
               </ul>
+              {!extremes && (
+                <p className="mt-2 text-xs text-muted" data-testid="score-sections-even">
+                  Within {SECTION_GAP} points of each other — about the same, so none is called weakest.
+                </p>
+              )}
             </div>
           )}
           <div className="min-w-0" data-testid="score-moments">

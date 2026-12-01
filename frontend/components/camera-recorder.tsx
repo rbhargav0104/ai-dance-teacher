@@ -214,7 +214,7 @@ export function CameraRecorder({
   return (
     <div className="flex flex-col gap-4" data-testid="camera-recorder" data-phase={phase.kind}>
       <div className="relative overflow-hidden rounded-3xl border border-line bg-black">
-        <div className="relative aspect-video w-full">
+        <div className="relative aspect-[4/5] w-full sm:aspect-video">
           {showLive && (
             <video
               ref={videoRef}
@@ -326,7 +326,7 @@ function CameraIntro({
 }) {
   const problem = phase.kind === "problem" ? CAMERA_HELP[phase.problem] : null;
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-[radial-gradient(circle_at_50%_30%,rgba(193,248,106,0.10),transparent_60%)] p-5 text-center">
+    <div className="absolute inset-0 flex flex-col items-center justify-center-safe gap-4 overflow-y-auto bg-[radial-gradient(circle_at_50%_30%,rgba(193,248,106,0.10),transparent_60%)] p-5 text-center">
       {problem ? (
         <div role="alert" className="max-w-md" data-testid="camera-problem">
           <p className="font-display text-lg font-semibold text-danger">{problem.title}</p>

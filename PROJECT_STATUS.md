@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-01 ~03:30 IST (build session 14)_
+_Last updated: 2026-12-01 ~14:40 IST (build session 15)_
 
 ## Outcomes
 
@@ -20,7 +20,18 @@ _Last updated: 2026-12-01 ~03:30 IST (build session 14)_
 | 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
 | 11 | One-click owner testing + deployment prep (adapted) | **tested** | Codespaces dev container, `docker compose up` (production layout) and the spec §34 acceptance walk (items 1–18) all verified in CI (evidence below). Vercel/Railway/Supabase configs + `deployment/RUNBOOK.md` prepared, **not deployed** (no accounts, by design). Unverified: a real Codespace in the owner's account (CI runs the same dev container with the devcontainers CLI). |
 
-States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Next (Dec 4 plan, now early): acceptance on mobile + LIMITED in one place, visual QA pass, known-gaps cleanup, handover.
+States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Next: acceptance on mobile + LIMITED in one place, remaining known-gaps cleanup, handover.
+
+### Visual QA — session 15 (`node scripts/e2e/visual-qa.cjs`, CI step in `smoke`)
+- Landing, studio, dance, debugger, practice and attempt review at 1440×900 and iPhone 13 with the sample analysed by the
+  real pipeline and one real attempt (`girl_late_0_4s`) uploaded through the UI: HTTP 200, heading visible, no horizontal
+  overflow, no console errors; screenshots looked at.
+- Fixed from the screenshots: library cards now show the dance's real poster frame (signed link; placeholder until analysed
+  or on any error); on phones the camera set-up card was clipped at the top (now a 4:5 box with safe centring, checked by
+  the script); the header brand and status pill wrapped onto two lines on phones (now one line each).
+- Regression found by `practice.cjs` and fixed: since efdae71 the score card hid the whole per-section breakdown when
+  sections were within 3 points; now the breakdown always shows for ≥2 scored sections, only the strongest/weakest tags
+  wait for the 3-point gap, with an "about the same" note. CI had passed because its runner's section scores differed more.
 
 ### Outcome 11 — evidence (session 14, CI run 46509123099 on 4b36ac4 + the acceptance run noted in RUN_LOG)
 - *Codespaces path* (CI job `devcontainer`): `@devcontainers/cli@0.90.0 up` builds `.devcontainer/` (Python 3.12 image
@@ -517,7 +528,6 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
 - Avatar: spoken audio not verified by a human ear yet (headless Chromium exposes speechSynthesis but has no speakers);
   real-device GPU frame rate not measured (headless SwiftShader software GL renders ~37 fps). Avatar stays hip-centred
   (no floor travel). Torso twist comes from the shoulder line only. Skinned v2 avatar not started (optional per A1).
-- Library cards show an empty placeholder instead of the poster frame.
 - Section instructions use 2-D image-plane angles (foreshortening can under-read elbow angles, e.g. "about 20°") and assume
   the dancer faces the camera; labelled experimental. Boundary tuning is checked on 2 real clips + synthetic sequences.
 - While editing, chips whose boundaries moved show no thumbnail until saved (server regenerates them).
@@ -535,7 +545,6 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
 - Smoothing parameters and gate thresholds (55%/85% coverage, 20% multi-person, 0.5 visibility) are spec defaults checked
   on 2 clips + variants only; recalibrate with more fixtures (Outcome 7).
 - Joint angles are 2-D (image plane); world landmarks are stored but not yet used. Yaw is experimental and labelled so.
-- Library cards don't show the new poster thumbnail yet (Outcome 3 thumbnails).
 - Outcome 10 not yet checked against a real Supabase project (none exists; owner supplies no accounts): auth is tested
   with real JWKS-signed tokens, RLS with a Supabase-style `auth.uid()` on Postgres 16, storage on moto's S3 server
   (MinIO images can no longer be pulled from Docker Hub or quay.io on the runner).

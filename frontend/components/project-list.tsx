@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { getMedia, mediaHref } from "@/lib/api";
 import { formatDuration, projectStatusLabel } from "@/lib/media";
 import { practiceHref, practiceNextLabel } from "@/lib/progress";
 import type { DanceProgress, ProgressResponse, Project } from "@/lib/types";
@@ -70,7 +71,7 @@ function ProjectCard({ project, onDelete, progress }: { project: Project; onDele
         className="flex flex-1 flex-col p-5 focus-visible:outline-offset-[-3px]"
         aria-label={`Open ${project.title}`}
       >
-        {ref && <FrameShape width={ref.width} height={ref.height} />}
+        {ref && <CardPoster projectId={project.id} hasPoster={!!ref.has_poster} width={ref.width} height={ref.height} />}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <StatusChip status={project.status} />
           {project.is_demo && (
@@ -137,11 +138,44 @@ function ProjectCard({ project, onDelete, progress }: { project: Project; onDele
   );
 }
 
-/** Frame-shape placeholder: shows the clip's real aspect ratio. Thumbnails arrive with analysis. */
+/**
+ * The dance's real poster frame (made during analysis) once it exists; until then, or if the
+ * private link can't be fetched or the image fails to load, the frame-shape placeholder.
+ */
+function CardPoster({ projectId, hasPoster, width, height }: { projectId: string; hasPoster: boolean; width: number; height: number }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!hasPoster) return;
+    let cancelled = false;
+    getMedia(projectId, "poster")
+      .then((m) => !cancelled && setSrc(mediaHref(m.url)))
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, hasPoster]);
+  if (!hasPoster || failed || !src) return <FrameShape width={width} height={height} />;
+  return (
+    <div aria-hidden className="relative h-36 overflow-hidden rounded-2xl bg-studio/70" data-testid="dance-card-poster">
+      {/* Signed, short-lived private URL: plain <img>, not the Next image optimiser. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        onError={() => setFailed(true)}
+        className="absolute inset-0 h-full w-full object-cover object-[50%_25%] opacity-80 transition duration-300 group-hover:scale-[1.03] group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-studio/70 via-transparent to-transparent" />
+    </div>
+  );
+}
+
+/** Frame-shape placeholder: shows the clip's real aspect ratio until the poster frame exists. */
 function FrameShape({ width, height }: { width: number; height: number }) {
   const portrait = height > width;
   return (
-    <div aria-hidden className="flex h-28 items-center justify-center rounded-2xl bg-studio/70">
+    <div aria-hidden className="flex h-36 items-center justify-center rounded-2xl bg-studio/70">
       <div
         className="flex items-center justify-center rounded-lg border border-line bg-raised transition-colors group-hover:border-lime/50"
         style={portrait ? { height: "80%", aspectRatio: `${width} / ${height}` } : { width: "55%", aspectRatio: `${width} / ${height}` }}

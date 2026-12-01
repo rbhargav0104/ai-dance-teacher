@@ -63,13 +63,13 @@ const DOT: Record<StudioView["state"], string> = {
 export function StatusPill() {
   const { view, retry } = useStudioStatus();
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <div
         role="status"
         aria-live="polite"
         title={view.detail}
         data-state={view.state}
-        className="flex items-center gap-2 rounded-full border border-line bg-raised/80 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-ink backdrop-blur"
+        className="flex items-center gap-2 rounded-full border border-line bg-raised/80 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink backdrop-blur sm:px-3 sm:text-[11px] sm:tracking-[0.14em]"
       >
         <span
           aria-hidden

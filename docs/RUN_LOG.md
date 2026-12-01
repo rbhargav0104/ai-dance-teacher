@@ -516,3 +516,25 @@ Commands and results:
   section ending at 10.417 s (+74 ms, a late frame callback on the loaded runner; never seen locally). The check now
   allows one analysed frame (1/12 s) and prints the overshoot. Known limit: the section loop can show up to ~2 video
   frames of the next section on a busy machine.
+
+## Session 15 — 2026-12-01 13:43–~14:45 IST (visual QA pass, Dec 4 plan started early)
+
+Start: `main` = efdae71; `build` = c356ff8 (two commits from the owner's live session: dev container without the 4-core
+host requirement after a Codespace sat on "Setting up your codespace"; acceptance loop tolerance) with its CI running.
+Fresh `scripts/setup.sh` → OK in 29 s; `scripts/start.sh` → studio ready; `scripts/smoke.sh` → SMOKE OK.
+
+Delivered:
+- `scripts/e2e/visual-qa.cjs` (new, CI step in `smoke`): every studio page at desktop + iPhone 13 with real data.
+- Library cards show the real poster frame (`frontend/components/project-list.tsx`, `CardPoster`).
+- Phone fixes: camera set-up card no longer clipped (`camera-recorder.tsx`: 4:5 box on phones, `justify-center-safe`);
+  header brand + status pill stay on one line (`site-header.tsx`, `studio-status.tsx`).
+- Score card regression fix (`score-card.tsx`): per-section breakdown shown for ≥2 scored sections; strongest/weakest
+  tags only past `SECTION_GAP`, with an "about the same" note.
+
+Commands and results:
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean, 130 passed.
+- `node scripts/e2e/visual-qa.cjs` → first run: library cards had no poster, camera card clipped on iPhone 13, header
+  wrapped (seen in screenshots); after fixes → VISUAL QA OK (16 page checks, posters, camera card fits, 0 console errors).
+- `node scripts/e2e/practice.cjs` → FAILED "full-dance attempt shows the per-section breakdown" (sections 93.4/91.4, gap
+  < 3 → whole breakdown hidden since efdae71) → fixed → PRACTICE CHECK OK.
+- `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK (102 s).
