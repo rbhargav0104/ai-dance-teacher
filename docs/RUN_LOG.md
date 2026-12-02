@@ -575,3 +575,31 @@ Next: false arm corrections on self-occluded arms in the full-body clip (see PRO
 - CI run 46749972107 (bb98a75) on `build` → **green** on all 7 jobs (backend incl. golden with the full-body claims,
   backend-postgres, compose incl. HONEST STATES + ACCEPTANCE). `main` fast-forwarded to bb98a75. This line ships to
   `main` with the next session's green run.
+
+## Session 17 — 2026-12-02 13:44–~16:00 IST (feedback-2: no false arm corrections on the full-body clip)
+
+Start: `main` = bb98a75, `build` = 129fdce (CI green on both). Fresh `scripts/setup.sh` → OK (25 s).
+
+Delivered:
+- `feedback-2` (`backend/app/pose/feedback.py`, `judged_angle_differences` + `segment_ratios`, pure): joint angles are
+  judged only where both segments are ≥ 50 % of their full picture length on both sides, not within 0.25 s of the
+  angle being lost, and against the reference's range over ±0.25 s. Diagnosed on the real MediaPipe frames first
+  (foreshortened arms, fading tracking at the clip end, a fast sweep one analysed frame apart); 3-D world angles were
+  checked and rejected (~30° off on the same moments).
+- Manifest claims `fb-man-good-clean`, `fb-man-late-only-timing`, `fb-man-knee-only-legs`; 5 unit tests; synthetic body
+  gains an optional foreshortened left forearm (`l_forearm`, default unchanged).
+- `feedback.cjs`: version bump; replay waits null-safe (a phone run crashed once when the video element was not
+  mounted yet).
+
+Commands and results:
+- Offline harness on the real stored frames (align → score → feedback, same calls as the API): before man_good 6 false
+  arm corrections, man_late 4 extra arm items, man_knees_bent 3 arm items; after: 0 / timing only / legs only;
+  girl_left_arm_out still left elbow −130° at 8.0–9.5 s; girl/boy good still clean.
+- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy` → clean.
+- `uv run pytest tests/test_feedback_math.py tests/test_alignment_math.py` → 57 passed.
+- `SCORE_DEBUG=1 uv run pytest tests/test_scoring_golden.py` → passed (all scores unchanged; scoring not touched).
+- `uv run pytest --junitxml` (SQLite) → 346 tests, 0 failures, 0 errors, 4 skipped (Postgres-only), 905 s.
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run` → clean, 131 passed.
+- `scripts/start.sh` → studio ready; `node scripts/e2e/feedback.cjs` → first run FAILED (script expected
+  `feedback-1`), second run crashed on a null video element (phone replay) → fixed → FEEDBACK CHECK OK ×2;
+  `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK ×2 (95 s).

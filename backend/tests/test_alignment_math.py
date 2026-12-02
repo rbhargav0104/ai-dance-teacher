@@ -48,8 +48,10 @@ def body(
     lean_deg: float = 0.0,
     limb: float = 1.0,
     leg: float = 1.0,
+    l_forearm: Callable[[float], float] | None = None,
 ) -> dict[int, tuple[float, float]]:
-    """Body-unit 2-D skeleton (y down, hips at origin, torso length 2)."""
+    """Body-unit 2-D skeleton (y down, hips at origin, torso length 2). `l_forearm(t)` scales
+    the left forearm's picture length (< 1 = pointing towards the camera)."""
     la, ra, le, re = pose(t)
     pts: dict[int, tuple[float, float]] = {
         L.L_SHOULDER: (0.8, -2.0),
@@ -65,17 +67,20 @@ def body(
         L.NOSE: (0.0, -2.6),
     }
 
-    def arm(sx: float, side: float, a: float, e: float) -> tuple[tuple[float, float], ...]:
+    def arm(
+        sx: float, side: float, a: float, e: float, fore: float = 1.0
+    ) -> tuple[tuple[float, float], ...]:
         # side +1 = subject's left (image right when facing camera)
         th = math.radians(a)
         ux, uy = side * math.sin(th), math.cos(th)
         elbow = (sx + 1.1 * limb * ux, -2.0 + 1.1 * limb * uy)
         th2 = th + side * math.radians(e) * side
         vx, vy = side * math.sin(th2), math.cos(th2)
-        wrist = (elbow[0] + 1.0 * limb * vx, elbow[1] + 1.0 * limb * vy)
+        wrist = (elbow[0] + fore * limb * vx, elbow[1] + fore * limb * vy)
         return elbow, wrist
 
-    pts[L.L_ELBOW], pts[L.L_WRIST] = arm(0.8, 1.0, la, le)
+    fore = l_forearm(t) if l_forearm else 1.0
+    pts[L.L_ELBOW], pts[L.L_WRIST] = arm(0.8, 1.0, la, le, fore)
     pts[L.R_ELBOW], pts[L.R_WRIST] = arm(-0.8, -1.0, ra, re)
     if lean_deg:
         c, s = math.cos(math.radians(lean_deg)), math.sin(math.radians(lean_deg))

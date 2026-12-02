@@ -229,3 +229,9 @@ Append new entries at the bottom. Format: date — decision — reason.
   "openly licensed stock footage" (licence per clip on its card) instead of naming Mixkit.
 - 2026-12-02 — LIMITED / OFFLINE are verified in a real browser against the compose stack by stopping the worker / API
   containers (`honest-states.cjs`), not only by `/api/health` checks.
+- 2026-12-02 — Feedback `feedback-2`: a 2-D joint angle is only *judged* (named in a correction, coloured in the
+  overlay's angle term) where it can be trusted — both segments ≥ 50 % of their full picture length on both sides,
+  not within 0.25 s of the angle being lost, compared against the reference's range over ±0.25 s. Chosen over
+  MediaPipe world (3-D) angles, which disagreed by ~30° on the same moments. Trade-off accepted (robustness first):
+  fewer arm-shape sentences (arms judged on ~62–74 % of measured frames) in exchange for no false ones on the
+  re-encoded performances. Scoring (`score-1`) is unchanged.

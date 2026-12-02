@@ -6,20 +6,24 @@ footage live in fixtures/fixture_manifest.json `feedback_relations` (test_scorin
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 from typing import Any
 
+import numpy as np
 import pytest
 
-from app.pose.alignment import align
+from app.pose.alignment import COMPARE_ANGLES, align
 from app.pose.feedback import (
     FEEDBACK_VERSION,
     FeedbackConfig,
     _angle_message,
     feedback,
+    judged_angle_differences,
     learner_side,
     runs,
+    segment_ratios,
 )
 from app.pose.scoring import score
 from tests.test_alignment_math import REF, arm_angles, clip, lower_left_arm
@@ -45,7 +49,7 @@ def fb_for(
     if report_patch:
         rep = {**rep, **report_patch}
     out: Fb = feedback(ref, learner, a, rep, sections=sections, cfg=cfg)
-    assert out["version"] == FEEDBACK_VERSION == "feedback-1"
+    assert out["version"] == FEEDBACK_VERSION == "feedback-2"
     return out
 
 
@@ -286,3 +290,78 @@ def test_no_angle_correction_right_beside_an_untracked_span() -> None:
             for a, b in notes:
                 assert hi <= a - 0.5 + 1e-6 or lo >= b + 0.5 - 1e-6, (it["reference_span"], notes)
     assert any(it["body_part"] == "left_arm" for it in corrections(fb))  # still told elsewhere
+
+
+# --- feedback-2: which joint angles can be judged (judged_angle_differences) --------------
+
+
+def _bent_left_elbow(t: float) -> tuple[float, float, float, float]:
+    la, ra, le, re = arm_angles(t)
+    return la, ra, (le + 70.0 if 2.0 <= t < 5.0 else le), re
+
+
+def _elbow_items(fb: Fb, lo: float, hi: float) -> list[dict[str, Any]]:
+    return [
+        it
+        for it in corrections(fb)
+        if it["category"] == "joint_angle"
+        and it["evidence"].get("angle") == "left_elbow"
+        and it["reference_span"][1] > lo
+        and it["reference_span"][0] < hi
+    ]
+
+
+def test_a_bend_seen_in_full_is_corrected_but_not_when_the_forearm_points_at_the_camera() -> None:
+    """Full-body clip, real footage: where a forearm points at the camera its picture length
+    shrinks and the 2-D elbow angle swings 40–90° with a few pixels of noise (six false arm
+    corrections on a re-encode of the reference). Such moments are not judged by angle."""
+    seen = fb_for(clip(pose=_bent_left_elbow))
+    assert _elbow_items(seen, 2.0, 5.0)  # the control: same bend, forearm in full view
+    hidden = fb_for(clip(pose=_bent_left_elbow, l_forearm=lambda t: 0.3 if 2.0 <= t < 5.0 else 1.0))
+    assert not _elbow_items(hidden, 2.0, 5.0)
+    # Not judged ≠ judged good: the overlay still shows the arm off by position.
+    lv = [f["parts"]["left_arm"] for f in hidden["overlay"] if 2.5 <= f["ref_t"] < 4.5]
+    assert "off" in lv or "moderate" in lv
+
+
+def _fast_sweep(t: float) -> tuple[float, float, float, float]:
+    la = 20 + 140 * (0.5 - 0.5 * math.cos(2 * math.pi * t / 1.0))  # up to ~440°/s
+    return la, 30.0, 20.0, 10.0
+
+
+@pytest.mark.parametrize(("delay", "judged_small"), [(0.15, True), (0.5, False)])
+def test_a_fast_sweep_a_moment_late_is_timing_not_shape(delay: float, judged_small: bool) -> None:
+    ref = clip(pose=_fast_sweep)
+    late = clip(pose=_fast_sweep, time_map=lambda t: t - delay)
+    rep = np.arange(len(ref))  # compare equal times: lateness stays in the pair
+    raw = np.abs(late.angles - ref.angles)[:, COMPARE_ANGLES.index("left_shoulder")]
+    judged = judged_angle_differences(ref, late, rep, FeedbackConfig())
+    j = np.abs(judged[:, COMPARE_ANGLES.index("left_shoulder")])
+    assert np.nanmax(raw[24:]) > 40  # the raw 2-D difference looks like a big shape error
+    if judged_small:  # within ±0.25 s the shapes match: nothing for shape feedback
+        assert np.nanmax(j[24:]) < 5
+    else:  # half a second late is beyond the tolerance and still measured
+        assert np.nanmax(j[24:]) > 40
+
+
+def test_an_angle_beside_a_lost_limb_is_not_judged() -> None:
+    ref = clip()
+    angles = ref.angles.copy()
+    a = COMPARE_ANGLES.index("right_elbow")
+    angles[48, a] = np.nan  # right elbow lost for one frame at 4.0 s
+    learner = dataclasses.replace(ref, angles=angles)
+    judged = judged_angle_differences(ref, learner, np.arange(len(ref)), FeedbackConfig())
+    t = ref.times
+    near = np.abs(t - 4.0) <= 0.25 + 1e-6
+    assert np.isnan(judged[near, a]).all()
+    assert np.isfinite(judged[~near, a]).all()  # everything else is judged
+    assert np.isfinite(judged[near, COMPARE_ANGLES.index("left_elbow")]).all()  # other joints too
+
+
+def test_segment_ratios_are_body_size_free() -> None:
+    small, big = clip(s=0.03), clip(s=0.09)
+    rs, rb = segment_ratios(small, 90.0), segment_ratios(big, 90.0)
+    assert np.nanmax(np.abs(rs - rb)) < 0.05
+    short = segment_ratios(clip(l_forearm=lambda t: 0.3 if t < 2.0 else 1.0), 90.0)
+    e = COMPARE_ANGLES.index("left_elbow")
+    assert np.nanmax(short[:20, e]) < 0.4 and np.nanmin(short[30:, e]) > 0.9

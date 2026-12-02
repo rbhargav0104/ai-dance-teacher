@@ -25,7 +25,7 @@ log = logging.getLogger("app.scoring")
 # Mirror app.pose.scoring.SCORE_VERSION / app.pose.feedback.FEEDBACK_VERSION without
 # importing numpy (checked by tests).
 SCORE_VERSION = "score-1"
-FEEDBACK_VERSION = "feedback-1"
+FEEDBACK_VERSION = "feedback-2"
 
 
 def _sections(db: Session, practice: PracticeSession) -> list[dict[str, Any]]:

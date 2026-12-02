@@ -34,7 +34,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from app.pose.alignment import COMPARE_ANGLES, AlignConfig, AlignSeq, downsample
+from app.pose import landmarks as LM
+from app.pose.alignment import COMPARE_ANGLES, COMPARE_JOINTS, AlignConfig, AlignSeq, downsample
 from app.pose.scoring import (
     BODY_PARTS,
     PairDetails,
@@ -46,7 +47,9 @@ from app.pose.scoring import (
 FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
 
-FEEDBACK_VERSION = "feedback-1"
+# feedback-2: joint angles are judged only where a 2-D angle can be trusted
+# (judged_angle_differences: foreshortening, tracking edges, ±0.25 s time tolerance).
+FEEDBACK_VERSION = "feedback-2"
 
 SEVERITY_RANK = {"high": 3, "medium": 2, "low": 1, "positive": 0, "info": -1}
 
@@ -74,6 +77,11 @@ class FeedbackConfig:
     # isolated 15–18° readings near untracked moments, so a correction starts at 20°).
     angle_min_deg: float = 20.0
     angle_high_deg: float = 35.0
+    # Which angles can be judged (feedback-2, see judged_angle_differences).
+    min_segment_share: float = 0.5
+    full_length_percentile: float = 90.0
+    angle_gap_pad_s: float = 0.25
+    angle_time_tolerance_s: float = 0.25
     # Torso lean (image-plane sideways lean; forward/back depth is not judged).
     lean_min_deg: float = 12.0
     lean_high_deg: float = 25.0
@@ -761,6 +769,85 @@ class _Builder:
         return frames
 
 
+_JOINT_INDEX = {j: k for k, j in enumerate(COMPARE_JOINTS)}
+
+
+def segment_ratios(seq: AlignSeq, pct: float) -> FloatArray:
+    """(T, A) shorter of each compared angle's two segments, as a share of that segment's
+    full length in the picture (its `pct` percentile over the sequence; positions are
+    torso-normalized, so the share is body-size free). Small = the segment points towards
+    or away from the camera. NaN where a segment isn't measured."""
+    out = np.full((len(seq), len(COMPARE_ANGLES)), np.nan)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        for a, name in enumerate(COMPARE_ANGLES):
+            i, j, k = (_JOINT_INDEX[x] for x in LM.ANGLES[name])
+            shares = []
+            for p, q in ((i, j), (j, k)):
+                ln = np.linalg.norm(seq.pos[:, p, :2] - seq.pos[:, q, :2], axis=-1)
+                fin = ln[np.isfinite(ln)]
+                full = float(np.percentile(fin, pct)) if fin.size else math.nan
+                shares.append(ln / full if full > 0 else np.full(len(seq), np.nan))
+            out[:, a] = np.fmin(shares[0], shares[1])
+            out[np.isnan(shares[0]) | np.isnan(shares[1]), a] = np.nan
+    return out
+
+
+def _near_gap(angles: FloatArray, times: FloatArray, pad_s: float) -> BoolArray:
+    """(T, A) True where the angle is unmeasured within ±pad_s (on this sequence's clock)."""
+    gap = np.isnan(angles)
+    out = np.zeros_like(gap)
+    if not gap.any() or pad_s <= 0:
+        return gap
+    for t in range(len(times)):
+        sel = np.abs(times - times[t]) <= pad_s + 1e-6
+        out[t] = gap[sel].any(axis=0)
+    return out
+
+
+def judged_angle_differences(
+    rseq: AlignSeq, lseq: AlignSeq, rep: NDArray[np.int64], cfg: FeedbackConfig
+) -> FloatArray:
+    """Signed learner − reference joint-angle differences (T_ref, A) that feedback may judge;
+    NaN where a 2-D angle can't be trusted (feedback-2, found on the full-body clip, where
+    the same performance re-encoded at a lower resolution got six false arm corrections):
+
+    - foreshortened: a segment of the angle points towards the camera on either side (its
+      picture length below `min_segment_share` of its full length) — a 2-D angle there swings
+      by 40–90° with a few pixels of landmark noise;
+    - tracking edge: the angle is unmeasured within `angle_gap_pad_s` on either side —
+      tracking degrades right before a limb is lost;
+    - time tolerance: the learner is compared with the reference's range over ±
+      `angle_time_tolerance_s` (at least one frame), so a fast sweep a moment late (lateness
+      is timing feedback's job) isn't also called a shape error.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        ra = rseq.angles.astype(np.float64)
+        la = lseq.angles[rep].astype(np.float64)
+        step = float(np.median(np.diff(rseq.times))) if len(rseq) > 1 else 1 / 12
+        k = max(1, int(round(cfg.angle_time_tolerance_s / step))) if step > 0 else 1
+        lo = np.full_like(ra, np.nan)
+        hi = np.full_like(ra, np.nan)
+        n = len(ra)
+        for t in range(n):
+            w = ra[max(0, t - k) : t + k + 1]
+            lo[t] = np.nanmin(w, axis=0)
+            hi[t] = np.nanmax(w, axis=0)
+        signed = np.where(la > hi, la - hi, np.where(la < lo, la - lo, 0.0))
+        signed[np.isnan(ra) | np.isnan(la)] = np.nan
+        r_share = segment_ratios(rseq, cfg.full_length_percentile)
+        l_share = segment_ratios(lseq, cfg.full_length_percentile)[rep]
+        short = ~(r_share >= cfg.min_segment_share) | ~(l_share >= cfg.min_segment_share)
+        edge = (
+            _near_gap(rseq.angles, rseq.times, cfg.angle_gap_pad_s)
+            | _near_gap(lseq.angles, lseq.times, cfg.angle_gap_pad_s)[rep]
+        )
+    signed[short | edge] = np.nan
+    out: FloatArray = signed.astype(np.float64)
+    return out
+
+
 def _rep_indices(alignment: dict[str, Any], lseq: AlignSeq) -> NDArray[np.int64]:
     """The alignment's representative learner frame per reference frame (as scoring uses)."""
     frames = alignment["frames"]
@@ -808,9 +895,7 @@ def feedback(
     rseq, _ = downsample(ref, acfg.max_frames, alignment_stride(alignment, "reference"))
     lseq = rebuild_learner(learner, alignment)
     rep = _rep_indices(alignment, lseq)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        signed: FloatArray = (lseq.angles[rep] - rseq.angles).astype(np.float64)
+    signed = judged_angle_differences(rseq, lseq, rep, cfg)
     signed[~d.measured] = np.nan
     b = _Builder(
         d,

@@ -618,7 +618,7 @@ export interface PreferencesResponse {
   videos_removed: number;
 }
 
-// --- Outcome 8: timestamped feedback (backend app/pose/feedback.py, "feedback-1") ---------
+// --- Outcome 8: timestamped feedback (backend app/pose/feedback.py, "feedback-2") ---------
 
 export type FeedbackSeverity = "high" | "medium" | "low" | "positive" | "info";
 export type FeedbackCategory = "joint_angle" | "posture" | "timing" | "tempo" | "missing_move" | "positive" | "tracking";

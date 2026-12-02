@@ -247,7 +247,7 @@ def test_golden_scoring_relationships_on_real_footage(
     try:
         for key, r in reports.items():
             fb = r["feedback"]
-            assert fb["version"] == "feedback-1", key
+            assert fb["version"] == "feedback-2", key
             if r["status"] not in ("scored", "qualified"):
                 assert fb["status"] == "unavailable" and not fb["items"], key
                 continue

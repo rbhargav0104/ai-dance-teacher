@@ -844,6 +844,42 @@
       ],
       "claim": "The spliced deep squat (23.5-25.0 s) under a straight standing left leg is reported as a LEFT-leg (knee) joint-angle correction in that window - the first leg correction checked on real footage - or the window is honestly reported as not judged.",
       "or_untracked_cover_s": 1.0
+    },
+    {
+      "id": "fb-man-good-clean",
+      "reference": "man",
+      "type": "no_corrections",
+      "a": "man_good",
+      "claim": "Full-body reference: the same performance re-encoded at 640x360 gets no corrections. Before feedback-2 it got six false arm corrections where an arm points at the camera (foreshortened), at clip edges where tracking fades, and on fast sweeps."
+    },
+    {
+      "id": "fb-man-late-only-timing",
+      "reference": "man",
+      "type": "no_corrections_except",
+      "a": "man_late_0_4s",
+      "allowed_categories": [
+        "timing"
+      ],
+      "within": [
+        0,
+        30
+      ],
+      "claim": "... starting 0.4 s late is only a timing correction, never also an arm-shape correction on fast moves."
+    },
+    {
+      "id": "fb-man-knee-only-legs",
+      "reference": "man",
+      "type": "no_corrections_except",
+      "a": "man_knees_bent",
+      "allowed_parts": [
+        "left_leg",
+        "right_leg"
+      ],
+      "within": [
+        0,
+        30
+      ],
+      "claim": "... and the knee splice produces leg corrections only (its arms are the original performance)."
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-02 ~04:00 IST (build session 16)_
+_Last updated: 2026-12-02 ~15:30 IST (build session 17)_
 
 ## Outcomes
 
@@ -15,12 +15,32 @@ _Last updated: 2026-12-02 ~04:00 IST (build session 16)_
 | 6 | Normalized alignment | **tested** | Exit gate met on real footage (evidence below). |
 | A2 | Choose the dancer (multi-person videos) | **tested** | Amendment exit gate met on real composited footage + Playwright desktop/mobile (evidence below). Scores follow automatically once Outcome 7 exists. |
 | 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. Gap: no third reference dance and no real wrong-limb fixture (synthetic tests cover wrong arm/elbow). |
-| 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Session 16: first real **leg** correction checked (spliced squat → "Straighten your left knee"). Known gap: false arm corrections on the full-body clip (see Known gaps). |
+| 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Session 16: first real **leg** correction checked (spliced squat → "Straighten your left knee"). Session 17: `feedback-2` removes the false arm corrections on the full-body clip (foreshortened arms, tracking edges, fast sweeps); the re-encoded full-body performance now gets none. |
 | 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
 | 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
 | 11 | One-click owner testing + deployment prep (adapted) | **tested** | Codespaces dev container, `docker compose up` (production layout) and the spec §34 acceptance walk (items 1–18) all verified in CI (evidence below). Vercel/Railway/Supabase configs + `deployment/RUNBOOK.md` prepared, **not deployed** (no accounts, by design). Unverified: a real Codespace in the owner's account (CI runs the same dev container with the devcontainers CLI). |
 
-States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Session 16 (Dec 2 early): honest-state browser check (LIMITED / RECOVER / OFFLINE, desktop + iPhone 13) in CI; full-body reference + 3 attempt fixtures; alignment `align-2` fix for attempts longer than 30 s. Next: fix false arm corrections on self-occluded arms (full-body clip), handover.
+States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Session 16 (Dec 2 early): honest-state browser check (LIMITED / RECOVER / OFFLINE, desktop + iPhone 13) in CI; full-body reference + 3 attempt fixtures; alignment `align-2` fix for attempts longer than 30 s. Session 17 (Dec 2 pm): `feedback-2` — false arm corrections on the full-body clip fixed (evidence below). Next: back/forward stale-state audit, handover (Dec 4).
+
+### Session 17 — evidence (2026-12-02): `feedback-2`, no false arm corrections
+- *Cause* (measured on the real MediaPipe frames of the full-body reference vs `man_good`, the same performance
+  re-encoded at 640×360): all six false corrections sat where an arm segment points at the camera — its picture length
+  was 6–40 % of its full length (e.g. forearm 0.06–0.16 torso lengths vs ~0.5) — so the 2-D angle swung 40–90° on a few
+  pixels (MediaPipe's 3-D world angles disagreed by ~30° too, so they are no fix). The rest were the clip's last frames
+  (tracking fading: angle lost 2 frames earlier, forearm reading longer than full length) and, on `man_late_0_4s`, a
+  45°/0.17 s arm sweep compared one analysed frame apart.
+- *Fix* (`app/pose/feedback.py` `judged_angle_differences`, pure): an angle is judged only where both segments of the
+  joint are ≥ 50 % of their full picture length (90th percentile over the sequence; torso-normalized, so body-size
+  free) on both sides, not within 0.25 s of that angle being unmeasured on either side, and as the learner's distance
+  from the reference's range over ±0.25 s. Corrections and overlay use the same gated array.
+- *Real footage* (`SCORE_DEBUG=1 uv run pytest tests/test_scoring_golden.py`, all 19 attempts, scores unchanged):
+  `man_good` 6 → 0 corrections; `man_late_0_4s` 5 → 1 (the 0.33 s-late timing note only); `man_knees_bent` keeps
+  left knee −54° + both hips (23.5–25 s), loses its 3 arm items; `girl_left_arm_out` keeps left elbow −130° (8.0–9.5 s);
+  mirrored wrong-arm, freeze, occlusion and other girl/boy claims unchanged. New manifest claims:
+  `fb-man-good-clean`, `fb-man-late-only-timing`, `fb-man-knee-only-legs`.
+- *Unit tests* (`tests/test_feedback_math.py`, +5): same bend corrected in full view but not with the forearm at 30 %
+  length (overlay still shows it off by position); a fast sweep 0.15 s late is ~0° of shape error, 0.5 s late still
+  > 40°; one lost elbow frame blanks only that elbow within ±0.25 s; segment shares equal at 3× body size.
 
 ### Session 16 — evidence (2026-12-02)
 - *Honest states in the browser* (`scripts/e2e/honest-states.cjs`, CI `compose` job on the containers, CI run 46740451742
@@ -553,10 +573,12 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   the dancer faces the camera; labelled experimental. Boundary tuning is checked on 2 real clips + synthetic sequences.
 - While editing, chips whose boundaries moved show no thumbnail until saved (server regenerates them).
 
-- Feedback on the full-body clip: the same performance re-encoded at 640×360 (`man_good`) still gets up to 6 arm
-  corrections (e.g. right elbow 40° vs 90° at 6.7–7.9 s) where the arm is folded across the white hoodie or in front of
-  the face: MediaPipe reads these self-occluded arms differently at 360 px than at 720 px, with visibility ≈ 0.97 on both
-  sides, so the visibility gate can't catch it. No `no_corrections` claim exists for `man_good` until this is fixed.
+- Feedback (`feedback-2`): joint angles are not judged where a limb segment points at the camera (picture length
+  < 50 % of its full length), within 0.25 s of that angle being lost, or when the learner's angle is within the
+  reference's range over ±0.25 s. On the clips so far that leaves arm angles judged on ~62–74 % of measured frames
+  (legs ~95 % on the full-body clip); the overlay still colours those moments from joint positions, but no arm-shape
+  *sentence* is given there. A held arm shape that is only wrong while pointing at the camera is not named. Scoring's
+  joint-angle component (`score-1`) still uses every measured angle.
 - Feedback: thresholds (20°/35° angles, 12°/25° tilt, 0.2 s/0.3 s timing, 6 % pace) calibrated on 2 references (legs
   cropped, so no knee/hip notes have been seen on real footage) + variants; not rated by a human teacher. Tilt is judged
   in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice; splices at 4–5.75 s lost body tracking on the
@@ -582,7 +604,6 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   compose; production sends uploads straight to the API (cross-origin, `NEXT_PUBLIC_API_URL`; tested in CI).
 
 - Originals in codecs browsers can't play (e.g. HEVC .mov) play from the canonical copy once analysed; before analysis they show a message.
-- No full-body reference fixture yet (licence-verified). Best lead without a verifiable licence is recorded in docs/SOURCING.md.
 - SQLite returns naive timestamps (UTC by convention); Postgres keeps tz.
 - Report/progress: the coach is rule-based wording over measured fields (no language model); the "about the same"
   band (3 points) comes from the golden fixtures' noise, not from human-rated attempts. On the sample's good attempt no

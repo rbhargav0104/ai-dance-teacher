@@ -22,3 +22,7 @@ __pycache__/
 node_modules/
 .DS_Store
 *.log
+
+# e2e scripts run from the repo root write screenshots / recorded section clips here
+/*.png
+/section_*.mp4

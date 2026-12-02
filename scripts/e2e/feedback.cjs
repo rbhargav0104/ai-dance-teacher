@@ -95,7 +95,7 @@ const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 
     wrongArmId = id;
     const rep = (await j(await fetch(WEB + `/api/practice-sessions/${id}/report`, { headers: H }))).report;
     const fb = rep.feedback;
-    check(fb && fb.status === 'ready' && fb.version === 'feedback-1', `feedback ready (${fb && fb.status}, score ${rep.status} ${rep.overall})`);
+    check(fb && fb.status === 'ready' && fb.version === 'feedback-2', `feedback ready (${fb && fb.status}, score ${rep.status} ${rep.overall})`);
     const hit = fb.items.find((it) => it.category === 'joint_angle' && overlaps(it.reference_span, ...SPLICE));
     check(Boolean(hit) && hit.body_part === 'right_arm' && hit.reference_body_part === 'left_arm' && hit.mirrored === true,
       `mirror-image learner told about their RIGHT arm inside ${SPLICE.join('–')} s (${fb.items.map((i) => `${i.category}/${i.body_part}@${i.reference_span}`).join(', ')})`);
@@ -117,7 +117,7 @@ const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 
     const during = await learnerTime(page);
     check(during >= hit.replay.learner_start - 0.05 && during <= hit.replay.learner_end + 0.05,
       `replay starts in the window (${during.toFixed(2)} in ${hit.replay.learner_start}–${hit.replay.learner_end})`);
-    await page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]').paused, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]')?.paused === true, null, { timeout: 15000 });
     const end = await learnerTime(page);
     check(Math.abs(end - hit.replay.learner_end) <= 0.15, `replay stops at the window end (${end.toFixed(2)} vs ${hit.replay.learner_end})`);
     const rEnd = await refTime(page);
@@ -130,7 +130,7 @@ const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 
 
     // Pause on it: holds the compared frame.
     await row.getByTestId('feedback-freeze').click();
-    await page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]').paused, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]')?.paused === true, null, { timeout: 15000 });
     await page.waitForTimeout(300);
     const frozen = await learnerTime(page);
     check(Math.abs(frozen - hit.learner_time) <= 0.15, `"Pause on it" holds the compared moment (${frozen.toFixed(2)} vs ${hit.learner_time})`);
@@ -163,8 +163,8 @@ const SPLICE = [7.75, 10.0]; // reference seconds around the spliced 8.0–9.75 
     await m.page.getByTestId('feedback-panel').waitFor({ timeout: 30000 });
     const first = m.page.getByTestId('feedback-item').first();
     await first.getByTestId('feedback-replay').click();
-    await m.page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]').paused === false, null, { timeout: 10000 }).catch(() => {});
-    await m.page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]').paused, null, { timeout: 15000 });
+    await m.page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]')?.paused === false, null, { timeout: 10000 }).catch(() => {});
+    await m.page.waitForFunction(() => document.querySelector('[data-testid="review-learner"]')?.paused === true, null, { timeout: 15000 });
     check(true, 'mobile: replay plays and stops');
     await shot(m.page, 'feedback-mobile.png', { fullPage: false });
     await shot(m.page.getByTestId('feedback-panel'), 'feedback-panel-mobile.png');

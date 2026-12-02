@@ -38,7 +38,7 @@ function overlay(): OverlayFrame[] {
 
 function fb(over: Partial<Feedback> = {}): Feedback {
   return {
-    version: "feedback-1",
+    version: "feedback-2",
     status: "ready",
     confident: true,
     mirrored: true,
