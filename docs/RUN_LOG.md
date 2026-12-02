@@ -633,3 +633,8 @@ Commands and results:
 - `uv run pytest -x` (SQLite) → exit 0: 346 passed, 4 skipped (Postgres-only).
 - `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean, 131 passed.
 - Screenshots looked at: deleted attempt (iPhone 13), deleted dance (desktop).
+- CI run 46968078615 (003963c) on `build` → **green** on all 7 jobs (smoke incl. the new "Back/forward stale-state
+  audit" step) → `main` fast-forwarded to 003963c. This line ships to `main` with the next green run.
+
+Next: Dec 4 handover — final §34 acceptance in CI and in a clean Codespaces-equivalent container, README "How to test
+(2 clicks)" check, final PROJECT_STATUS.
