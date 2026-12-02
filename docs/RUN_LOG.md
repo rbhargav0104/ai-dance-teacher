@@ -609,3 +609,27 @@ Commands and results:
 
 Next: back/forward stale-state audit of the studio pages (known gap), then the Dec 4 handover (final acceptance in CI
 and a Codespaces-equivalent container, README check).
+
+## Session 18 — 2026-12-03 01:43–~03:45 IST (back/forward stale-state audit)
+
+Start: `main` = 75d6cb3, `build` = 9aa3619 (run-log line only; CI green on both). Fresh `scripts/setup.sh` → OK (30 s);
+`scripts/start.sh` + `scripts/smoke.sh` → SMOKE OK (previous exit gates hold).
+
+Delivered:
+- `scripts/e2e/navigation.cjs` (new, CI step in `smoke`): stale-state audit with in-app links + Back/Forward only,
+  desktop + iPhone 13, three real samples, a real attempt (details in PROJECT_STATUS session 18).
+- Fix: media stream 500 when a video is deleted while the browser is still fetching it (`app/api/media.py`
+  `open_stream`; 2 tests in `tests/test_media.py`).
+- Fix: library "Deleted …" / "… is stored" notice no longer outlives its moment (`studio-shell.tsx`).
+
+Commands and results:
+- `node scripts/e2e/navigation.cjs` → first runs: 3 script bugs (no /studio link on practice pages, history steps
+  coalesced, review dropped from Forward history after a new push) → fixed in the script → all page checks OK but
+  "no console errors" FAILED: a 500 on `GET /api/media/…` (api.log: FileNotFoundError inside the streaming body, right
+  after `DELETE /api/practice-sessions/…`) → fixed → NAVIGATION CHECK OK ×2 (incl. the new library-notice step); api.log
+  0 `unhandled_error`.
+- `uv run pytest tests/test_media.py` → 15 passed; the 2 new tests FAIL with the old `media.py` (checked by swapping it back).
+- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy` → clean.
+- `uv run pytest -x` (SQLite) → exit 0: 346 passed, 4 skipped (Postgres-only).
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean, 131 passed.
+- Screenshots looked at: deleted attempt (iPhone 13), deleted dance (desktop).

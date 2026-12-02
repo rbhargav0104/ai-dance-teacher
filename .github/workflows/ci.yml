@@ -295,6 +295,8 @@ jobs:
         run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/progress.cjs e2e-shots/progress
       - name: Visual QA sweep (every studio page, desktop + iPhone 13, real data; poster frames, no overflow, camera card fits)
         run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/visual-qa.cjs e2e-shots/visual-qa
+      - name: Back/forward stale-state audit (desktop + iPhone 13)
+        run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/navigation.cjs e2e-shots/navigation
       - name: Cross-origin browser check (web built with NEXT_PUBLIC_API_URL → browser calls the API directly, as on Vercel + Railway)
         run: |
           pkill -f "next start" || true

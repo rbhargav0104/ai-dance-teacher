@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import re
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header
@@ -17,6 +19,7 @@ from app.models import User
 from app.storage import get_storage
 
 router = APIRouter(tags=["media"])
+log = logging.getLogger("app.api.media")
 
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 PRIVATE_HEADERS = {
@@ -46,6 +49,39 @@ def parse_range(header: str | None, size: int) -> tuple[int, int] | None:
     if start >= size or start > end:
         raise ValueError("unsatisfiable")
     return start, min(end, size - 1)
+
+
+def open_stream(chunks: Iterator[bytes], object_key: str) -> Iterator[bytes]:
+    """Open the object *before* the response starts, then stream it.
+
+    Storage readers are lazy generators, so without this a video deleted between the size check
+    and the first read (e.g. a browser still fetching ranges while the user deletes the attempt)
+    raised inside the response body: a 500 and an ASGI traceback. Opening eagerly turns that race
+    into a clean 404. Once bytes have been sent the status can't change, so a later failure just
+    ends the body early (the client sees a short read) and is logged as a warning.
+    """
+    try:
+        first = next(chunks, None)
+    except FileNotFoundError as exc:
+        raise ApiError(404, "media_not_found", "This video was deleted.") from exc
+
+    def rest() -> Iterator[bytes]:
+        if first is None:
+            return
+        yield first
+        try:
+            yield from chunks
+        except Exception as exc:  # headers already sent: end the body, never a 500 traceback
+            log.warning(
+                "media_stream_interrupted",
+                extra={"exc_type": type(exc).__name__, "object": object_key.rsplit("/", 1)[-1]},
+            )
+        finally:
+            close = getattr(chunks, "close", None)
+            if close is not None:
+                close()
+
+    return rest()
 
 
 @router.get("/api/media/{token}", include_in_schema=True)
@@ -80,7 +116,7 @@ def stream_media(
     if rng is None:
         headers["Content-Length"] = str(size)
         return StreamingResponse(
-            storage.read_range(grant.object_key, 0, size),
+            open_stream(storage.read_range(grant.object_key, 0, size), grant.object_key),
             media_type=grant.content_type,
             headers=headers,
         )
@@ -89,7 +125,7 @@ def stream_media(
     headers["Content-Length"] = str(length)
     headers["Content-Range"] = f"bytes {start}-{end}/{size}"
     return StreamingResponse(
-        storage.read_range(grant.object_key, start, length),
+        open_stream(storage.read_range(grant.object_key, start, length), grant.object_key),
         status_code=206,
         media_type=grant.content_type,
         headers=headers,

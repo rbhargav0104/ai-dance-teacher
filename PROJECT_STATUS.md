@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-02 ~15:30 IST (build session 17)_
+_Last updated: 2026-12-03 ~03:30 IST (build session 18)_
 
 ## Outcomes
 
@@ -20,7 +20,30 @@ _Last updated: 2026-12-02 ~15:30 IST (build session 17)_
 | 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
 | 11 | One-click owner testing + deployment prep (adapted) | **tested** | Codespaces dev container, `docker compose up` (production layout) and the spec §34 acceptance walk (items 1–18) all verified in CI (evidence below). Vercel/Railway/Supabase configs + `deployment/RUNBOOK.md` prepared, **not deployed** (no accounts, by design). Unverified: a real Codespace in the owner's account (CI runs the same dev container with the devcontainers CLI). |
 
-States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Session 16 (Dec 2 early): honest-state browser check (LIMITED / RECOVER / OFFLINE, desktop + iPhone 13) in CI; full-body reference + 3 attempt fixtures; alignment `align-2` fix for attempts longer than 30 s. Session 17 (Dec 2 pm): `feedback-2` — false arm corrections on the full-body clip fixed (evidence below). Next: back/forward stale-state audit, handover (Dec 4).
+States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Session 16 (Dec 2 early): honest-state browser check (LIMITED / RECOVER / OFFLINE, desktop + iPhone 13) in CI; full-body reference + 3 attempt fixtures; alignment `align-2` fix for attempts longer than 30 s. Session 17 (Dec 2 pm): `feedback-2` — false arm corrections on the full-body clip fixed (evidence below). Session 18 (Dec 3 early): back/forward stale-state audit (`navigation.cjs`, desktop + iPhone 13, in CI) — found and fixed a media-stream 500 when a video is deleted mid-playback and a library notice that outlived its moment. Next: Dec 4 handover (final acceptance in CI + a clean Codespaces-equivalent container, README check).
+
+### Session 18 — evidence (2026-12-03): back/forward stale-state audit
+- *Browser* (`node scripts/e2e/navigation.cjs`, new CI step in `smoke`; 2 consecutive local passes, ~3 min): one page
+  load per context, then in-app links + the browser's Back/Forward only (Next keeps earlier pages mounted but hidden),
+  desktop 1440×900 and iPhone 13, three real samples analysed by the real pipeline:
+  dance A → library → dance B shows only B; Back ×2 / Forward ×2 flip A ↔ B correctly · a real attempt (`girl_good`)
+  uploaded on A's practice page → review shows the stored score → Back: no upload progress, no leftover take, empty
+  file picker, history lists the new attempt with its score · library totals = API (1 attempt) · attempt deleted on
+  its review page → history drops it → Back: "This attempt isn't here", no score card, no video, no delete prompt ·
+  Learn Mode's "practise this section" link (`?section=`) selects that section on the already-kept practice page,
+  still selected after Back/Forward; the plain practice link → full dance · dance B deleted on its page → library
+  without B → Back: "This dance isn't here", no title, no video → Forward: library still without B · dance C deleted
+  from its library card → "Deleted …" notice → open A → Back: notice gone, card still gone · no console errors.
+- *Bug found and fixed — media 500 on delete*: the review page's video was still fetching ranges while the attempt
+  was deleted; the object existed for the size check and was gone by the first (lazy) read → 500 + ASGI traceback.
+  `app/api/media.py` `open_stream` now opens the object before the response starts (→ clean 404 `media_not_found`)
+  and ends the body quietly if storage fails after bytes were sent (logged `media_stream_interrupted`). Tests:
+  `test_video_deleted_between_size_check_and_first_read_is_a_clean_404` (full + ranged; both failed before the fix),
+  `test_a_stream_that_fails_after_the_first_bytes_ends_without_raising`.
+- *Fixed — stale library notice*: "Deleted …" / "… is stored privately" stayed on the library on every later return
+  (the page is kept, not remounted); it now clears when the library is hidden (`studio-shell.tsx`).
+- Audited, no change needed: project/practice/review pages refetch on every return (their effects re-run when shown)
+  and render the API's current answer; the practice page re-reads `?section=` (fixed in an earlier session).
 
 ### Session 17 — evidence (2026-12-02): `feedback-2`, no false arm corrections
 - *Cause* (measured on the real MediaPipe frames of the full-body reference vs `man_good`, the same performance
@@ -610,8 +633,12 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   section is clearly weaker, so the browser check exercises the weakest-section link only when this machine's
   measurements produce one (the API test and unit tests cover both branches). Retention runs on preference change and in
   the worker's 30 s maintenance pass; reference dances are kept until deleted (no auto-expiry).
-- Next (cacheComponents) keeps earlier pages mounted but hidden; the practice page now resets its recorder/upload
-  state after each upload and re-reads `?section=`. Other pages haven't been audited for stale state on back/forward.
+- Next (cacheComponents) keeps earlier pages mounted but hidden. Audited with `navigation.cjs` (library, dance,
+  practice, review; delete + Back/Forward; `?section=`): every page shows the API's current state. On Back to a
+  deleted attempt the kept page briefly re-requests its sub-resources (clean 404s) before showing "isn't here".
+  Not covered by the audit: the debugger and alignment pages (read-only views of one resource), the sign-in screen.
+- There's no direct link from a practice/review page to the library (go via the dance's "All dances" link or the
+  header logo → landing → studio).
 
 ## Owner action needed
 _None. The owner only tests. Sessions source every asset themselves (see `docs/SOURCING.md`)._

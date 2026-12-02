@@ -22,6 +22,10 @@ export function StudioShell() {
   const reachable = view.state === "READY" || view.state === "LIMITED";
   const [projects, setProjects] = useState<Load<{ projects: Project[]; limit: number }>>({ kind: "pending" });
   const [notice, setNotice] = useState<string | null>(null);
+  // Next keeps this page mounted but hidden when you navigate away (cacheComponents) and runs
+  // effect clean-ups when it hides: a "Deleted …" / "… is stored" notice belongs to the moment it
+  // was shown, not to every later return to the library.
+  useEffect(() => () => setNotice(null), []);
 
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
 

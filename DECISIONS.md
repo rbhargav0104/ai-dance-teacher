@@ -235,3 +235,10 @@ Append new entries at the bottom. Format: date — decision — reason.
   MediaPipe world (3-D) angles, which disagreed by ~30° on the same moments. Trade-off accepted (robustness first):
   fewer arm-shape sentences (arms judged on ~62–74 % of measured frames) in exchange for no false ones on the
   re-encoded performances. Scoring (`score-1`) is unchanged.
+- 2026-12-03 — Media streams open the stored object before the HTTP response starts (`open_stream`). A video deleted
+  while a browser is still fetching it gets a clean 404 instead of a 500 from inside the body; a storage failure after
+  bytes were sent ends the body early with a warning log (the status can't change any more). Chosen over catching the
+  error in each storage adapter, so local and S3 behave the same.
+- 2026-12-03 — Pages kept by Next's cacheComponents are audited by a browser script that uses only in-app links and
+  Back/Forward (`navigation.cjs`), because `page.goto` remounts everything and hides this class of bug. Transient
+  notices are cleared when their page hides rather than on a timer.

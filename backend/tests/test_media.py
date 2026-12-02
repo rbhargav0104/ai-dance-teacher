@@ -86,3 +86,48 @@ def test_parse_range(header: str | None, expected: tuple[int, int] | None) -> No
 def test_unsatisfiable_ranges(header: str) -> None:
     with pytest.raises(ValueError):
         parse_range(header, 100)
+
+
+def test_video_deleted_between_size_check_and_first_read_is_a_clean_404(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    media: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Race seen in the browser: the video element was still fetching ranges while the user
+    deleted the attempt. The object existed for the size check and was gone by the first read,
+    which used to raise inside the response body (500 + ASGI traceback)."""
+    from app.storage import get_storage
+
+    pid = _upload(client, auth_headers, media["valid.mp4"])
+    url = client.get(f"/api/projects/{pid}/media/source", headers=auth_headers).json()["url"]
+    storage = get_storage()
+    real_size = storage.size
+
+    def size_then_delete(key: str) -> int:
+        n = real_size(key)
+        storage.delete(key)  # deleted right after the size check, before the body is read
+        return n
+
+    monkeypatch.setattr(storage, "size", size_then_delete)
+    for headers in ({}, {"Range": "bytes=0-99"}):
+        res = client.get(url, headers=headers)
+        assert res.status_code == 404, res.text
+        assert res.json()["error"]["code"] == "media_not_found"
+
+
+def test_a_stream_that_fails_after_the_first_bytes_ends_without_raising() -> None:
+    from app.api.media import open_stream
+
+    closed: list[bool] = []
+
+    def chunks():  # type: ignore[no-untyped-def]
+        try:
+            yield b"abc"
+            raise OSError("connection reset by storage")
+        finally:
+            closed.append(True)
+
+    assert b"".join(open_stream(chunks(), "users/u/x/canonical.mp4")) == b"abc"
+    assert closed == [True]
+    assert b"".join(open_stream(iter(()), "users/u/x/empty.mp4")) == b""
