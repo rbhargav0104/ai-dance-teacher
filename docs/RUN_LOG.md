@@ -603,3 +603,9 @@ Commands and results:
 - `scripts/start.sh` → studio ready; `node scripts/e2e/feedback.cjs` → first run FAILED (script expected
   `feedback-1`), second run crashed on a null video element (phone replay) → fixed → FEEDBACK CHECK OK ×2;
   `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK ×2 (95 s).
+- CI run 46848126294 (75d6cb3) on `build` → **green** on all 7 jobs (backend golden incl. the 3 new full-body claims on
+  the runner, compose acceptance + honest states, smoke incl. feedback.cjs) → `main` fast-forwarded to 75d6cb3.
+  This line ships to `main` with the next green run.
+
+Next: back/forward stale-state audit of the studio pages (known gap), then the Dec 4 handover (final acceptance in CI
+and a Codespaces-equivalent container, README check).
