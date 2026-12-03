@@ -666,6 +666,8 @@ Commands and results:
   the API on `GET /api/practice-sessions/…/poses` (no API log line for that request, no traceback). Not reproduced
   locally (66 requests spaced 4.95–5.06 s through the proxy, 0 errors). Probable cause: keep-alive race — uvicorn's
   default idle timeout (5 s) equals Node's pooled-socket timeout, so the API can close a socket as the proxy reuses it.
-  Mitigation: `--timeout-keep-alive 65` wherever the API starts (Dockerfile, start.sh, dev.sh, CI). `main` untouched.
+  Mitigation: `--timeout-keep-alive 65` wherever the API starts (Dockerfile, start.sh, dev.sh, CI).
+- CI run 47071655704 (d6c3b7b) on `build` → **green** on all 7 jobs (compose incl. progress/acceptance/honest states)
+  → `main` fast-forwarded to d6c3b7b. This line ships to `main` with the next green run.
 
 Next: Dec 4 handover — final §34 acceptance in CI and a clean Codespaces-equivalent container, README check, final status.
