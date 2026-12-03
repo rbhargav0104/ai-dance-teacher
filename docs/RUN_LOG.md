@@ -671,3 +671,31 @@ Commands and results:
   → `main` fast-forwarded to d6c3b7b. This line ships to `main` with the next green run.
 
 Next: Dec 4 handover — final §34 acceptance in CI and a clean Codespaces-equivalent container, README check, final status.
+
+## Session 20 — 2026-12-04 01:44–~04:15 IST (final acceptance: clean clone + inside the dev container)
+
+Start: `main` = d6c3b7b, `build` = e6ac470 (run-log line only; CI green on both).
+
+Delivered:
+- CI `devcontainer` job now runs the browser checks against the app **inside** the Codespaces dev container: port 3000
+  forwarded to the runner with `scripts/e2e/tcp-forward.cjs` (new; keeps `localhost` a secure context for the
+  camera), then `practice.cjs` (fake webcam fed real footage), `acceptance.cjs` (spec §34 items 1–18) and
+  `visual-qa.cjs` (desktop + iPhone 13); screenshots → `devcontainer-screenshots` artifact.
+- `docs/TESTING.md`: full-body sample attempts (`man_good`, `man_knees_bent`) and the two-person clip to try.
+- README banner updated for handover; PROJECT_STATUS gap notes corrected (3 references, real knee note exists).
+
+Commands and results:
+- Clean clone of `build` in the scratchpad: `scripts/setup.sh` → OK (24 s); `scripts/start.sh` → studio ready;
+  `scripts/smoke.sh` → SMOKE OK; `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK (87 s);
+  `node scripts/e2e/visual-qa.cjs` → VISUAL QA OK; via `tcp-forward.cjs 3001 → 3000`: `practice.cjs` → PRACTICE CHECK
+  OK, `acceptance.cjs` → ACCEPTANCE CHECK OK (86 s). Screenshots looked at (score card, Learn Mode).
+- Local dev-container build: `npx @devcontainers/cli@0.90.0 up` → failed, `docker pull mcr.microsoft.com/...` blocked
+  (Docker Hub blocked too) — CI is the only place containers are built.
+- CI run 47195845369 (1987b17): devcontainer job failed at the practice step — `spawnSync ffmpeg ENOENT` (runner had no
+  FFmpeg for the fake-webcam file) → FFmpeg installed in that step.
+- CI run 47199600591 (5d74556) on `build`: backend, backend-postgres, frontend, smoke-production-layout, compose and
+  devcontainer green — inside the dev container: SMOKE OK → PRACTICE CHECK OK → ACCEPTANCE CHECK OK (97 s) → VISUAL QA OK.
+  smoke green too (all 7 jobs) → `main` fast-forwarded to 5d74556. This entry ships to `main` with the next green run.
+
+Next (final session, Dec 4 pm): re-check CI on `main`, final PROJECT_STATUS handover summary, owner message with the
+2-click test path. No new features.

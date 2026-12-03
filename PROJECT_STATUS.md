@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-03 ~15:00 IST (build session 19)_
+_Last updated: 2026-12-04 ~04:00 IST (build session 20)_
 
 ## Outcomes
 
@@ -18,9 +18,25 @@ _Last updated: 2026-12-03 ~15:00 IST (build session 19)_
 | 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Session 16: first real **leg** correction checked (spliced squat → "Straighten your left knee"). Session 17: `feedback-2` removes the false arm corrections on the full-body clip (foreshortened arms, tracking edges, fast sweeps); the re-encoded full-body performance now gets none. |
 | 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
 | 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
-| 11 | One-click owner testing + deployment prep (adapted) | **tested** | Codespaces dev container, `docker compose up` (production layout) and the spec §34 acceptance walk (items 1–18) all verified in CI (evidence below). Vercel/Railway/Supabase configs + `deployment/RUNBOOK.md` prepared, **not deployed** (no accounts, by design). Unverified: a real Codespace in the owner's account (CI runs the same dev container with the devcontainers CLI). |
+| 11 | One-click owner testing + deployment prep (adapted) | **tested** | Codespaces dev container, `docker compose up` (production layout) and the spec §34 acceptance walk (items 1–18) all verified in CI (evidence below); since session 20 the acceptance walk, fake-webcam practice and visual QA also run against the app *inside* the dev container. Vercel/Railway/Supabase configs + `deployment/RUNBOOK.md` prepared, **not deployed** (no accounts, by design). Unverified: a real Codespace in the owner's account (CI runs the same dev container with the devcontainers CLI). |
 
 States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Session 16 (Dec 2 early): honest-state browser check (LIMITED / RECOVER / OFFLINE, desktop + iPhone 13) in CI; full-body reference + 3 attempt fixtures; alignment `align-2` fix for attempts longer than 30 s. Session 17 (Dec 2 pm): `feedback-2` — false arm corrections on the full-body clip fixed (evidence below). Session 18 (Dec 3 early): back/forward stale-state audit (`navigation.cjs`, desktop + iPhone 13, in CI) — found and fixed a media-stream 500 when a video is deleted mid-playback and a library notice that outlived its moment. Session 19 (Dec 3 pm): A2 on the learner side checked in the browser (two-person practice attempt → picker → each dancer followed and scored), header "Your dances" link on every page, header fit checked at 320–768 px in READY and OFFLINE (found and fixed an overlap). Next: Dec 4 handover (final acceptance in CI + a clean Codespaces-equivalent container, README check).
+
+### Session 20 — evidence (2026-12-04 early): final acceptance in a clean clone and inside the dev container
+- *Clean clone* (fresh `git clone` of `build`, nothing cached): `scripts/setup.sh` → OK (24 s) → `scripts/start.sh` →
+  "studio: ready" → `scripts/smoke.sh` SMOKE OK → `acceptance.cjs` ACCEPTANCE CHECK OK (87 s, spec §34 items 1–18) →
+  `visual-qa.cjs` VISUAL QA OK; also `practice.cjs` + `acceptance.cjs` through a TCP port forward (as Codespaces does) OK.
+- *Inside the Codespaces dev container* (CI job `devcontainer`, new steps): after the create/start hooks and smoke, the
+  container's port 3000 is forwarded to the runner (`scripts/e2e/tcp-forward.cjs`, so `localhost` stays a secure
+  context for the camera) and the browser checks run against the app *inside* the container: `practice.cjs` (fake
+  webcam fed real footage), `acceptance.cjs` (§34 items 1–18), `visual-qa.cjs` (desktop + iPhone 13). Screenshots
+  are kept as the `devcontainer-screenshots` artifact. First run failed only because the runner lacked FFmpeg for the
+  fake-webcam file (fixed). CI run 47199600591 (5d74556): all 7 jobs green; inside the dev container SMOKE OK →
+  PRACTICE CHECK OK → ACCEPTANCE CHECK OK (97 s) → VISUAL QA OK. `main` = 5d74556.
+- A local container build is still impossible here (Docker runs, but every registry — mcr.microsoft.com, Docker Hub —
+  is blocked), so CI remains the only place the dev container is built.
+- Docs: `docs/TESTING.md` now lists the full-body sample's test attempts and the two-person clip; README banner no
+  longer says "under construction"; stale gap notes corrected (there are 3 references and a real knee note now).
 
 ### Session 19 — evidence (2026-12-03 pm): two-person practice attempts, header navigation
 - *A2 on the learner side, browser* (`node scripts/e2e/choose-dancer.cjs`, already a CI step in `smoke`; 2 local passes,
