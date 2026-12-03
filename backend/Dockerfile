@@ -44,4 +44,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 \
   CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/api/health/live" || exit 1
 
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Keep-alive 65 s: longer than the Node proxy's idle-socket timeout (5 s), so the API never closes a pooled
+# connection at the moment the proxy reuses it (ECONNRESET → 500 seen once in CI, session 19).
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --timeout-keep-alive 65"]

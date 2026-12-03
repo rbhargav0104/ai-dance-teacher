@@ -37,6 +37,9 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   mark had been squeezed to 0 px on phones. Now: phones show the brand text (or only the mark below 380 px) and an icon
   Retry; the status still re-checks every 15 s and studio pages keep their "Try again" button. Screenshots looked at.
 - `navigation.cjs` uses the header link from every page (asserts it is there) and its history steps follow it.
+- *Robustness*: one CI `compose` run hit a proxy 500 (`ECONNRESET` from the API on a pooled connection, likely the
+  5 s keep-alive race between Node's proxy and uvicorn; not reproduced locally). The API now keeps idle connections
+  65 s everywhere it starts.
 
 ### Session 18 — evidence (2026-12-03): back/forward stale-state audit
 - *Browser* (`node scripts/e2e/navigation.cjs`, new CI step in `smoke`; 2 consecutive local passes, ~3 min): one page

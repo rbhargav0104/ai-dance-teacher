@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 (cd "$ROOT/backend" && uv run alembic upgrade head)
-(cd "$ROOT/backend" && exec uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload) &
+(cd "$ROOT/backend" && exec uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-keep-alive 65 --reload) &
 API_PID=$!
 (cd "$ROOT/frontend" && exec npm run dev -- --hostname 0.0.0.0) &
 WEB_PID=$!

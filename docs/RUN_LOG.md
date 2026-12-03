@@ -660,6 +660,12 @@ Commands and results:
   script fixed → NAVIGATION CHECK OK ×2.
 - `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK (78 s).
 - `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean, 131 passed.
-- Backend untouched this session.
+- Backend code untouched this session.
+- CI run 47067563033 (fae8a44) on `build`: 6/7 jobs green (smoke incl. the extended choose-dancer, visual-qa and
+  navigation checks); **compose failed**: `progress.cjs` saw one 500 — the web container's proxy got `ECONNRESET` from
+  the API on `GET /api/practice-sessions/…/poses` (no API log line for that request, no traceback). Not reproduced
+  locally (66 requests spaced 4.95–5.06 s through the proxy, 0 errors). Probable cause: keep-alive race — uvicorn's
+  default idle timeout (5 s) equals Node's pooled-socket timeout, so the API can close a socket as the proxy reuses it.
+  Mitigation: `--timeout-keep-alive 65` wherever the API starts (Dockerfile, start.sh, dev.sh, CI). `main` untouched.
 
 Next: Dec 4 handover — final §34 acceptance in CI and a clean Codespaces-equivalent container, README check, final status.

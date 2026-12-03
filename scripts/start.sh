@@ -32,7 +32,7 @@ if [[ ! -f "$ROOT/frontend/.next/BUILD_ID" ]]; then
 fi
 
 cd "$ROOT/backend"
-setsid nohup uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 >"$LOG_DIR/api.log" 2>&1 </dev/null &
+setsid nohup uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-keep-alive 65 >"$LOG_DIR/api.log" 2>&1 </dev/null &
 echo $! >"$LOG_DIR/api.pid"
 cd "$ROOT/frontend"
 setsid nohup npx next start --port 3000 --hostname 0.0.0.0 >"$LOG_DIR/web.log" 2>&1 </dev/null &

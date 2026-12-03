@@ -169,7 +169,7 @@ jobs:
       - name: Migrate and start API, worker and web
         run: |
           (cd backend && uv run alembic upgrade head)
-          (cd backend && nohup uv run uvicorn app.main:app --port 8000 > ../api.log 2>&1 &)
+          (cd backend && nohup uv run uvicorn app.main:app --port 8000 --timeout-keep-alive 65 > ../api.log 2>&1 &)
           (nohup scripts/worker.sh > worker.log 2>&1 &)
           (cd frontend && nohup npm start > ../web.log 2>&1 &)
           for i in $(seq 1 90); do
@@ -201,7 +201,7 @@ jobs:
           (nohup python3 -I scripts/e2e/auth_standin.py --secret "$SECRET" > standin.log 2>&1 &)
           pkill -f "uvicorn app.main:app" || true
           sleep 1
-          (set -a; . ./sb.env; set +a; export AUTH_MODE=supabase; cd backend && nohup uv run uvicorn app.main:app --port 8000 > ../api-supabase.log 2>&1 &)
+          (set -a; . ./sb.env; set +a; export AUTH_MODE=supabase; cd backend && nohup uv run uvicorn app.main:app --port 8000 --timeout-keep-alive 65 > ../api-supabase.log 2>&1 &)
           for i in $(seq 1 60); do
             m="$(curl -fsS http://localhost:8000/api/health 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["auth_mode"])' 2>/dev/null || true)"
             [[ "$m" == "supabase" ]] && break
@@ -272,7 +272,7 @@ jobs:
       - name: Migrate and start
         run: |
           (cd backend && uv run alembic upgrade head)
-          (cd backend && nohup uv run uvicorn app.main:app --port 8000 > ../api.log 2>&1 &)
+          (cd backend && nohup uv run uvicorn app.main:app --port 8000 --timeout-keep-alive 65 > ../api.log 2>&1 &)
           (cd frontend && nohup npm start > ../web.log 2>&1 &)
           for i in $(seq 1 60); do
             curl -fsS http://localhost:8000/api/health/live >/dev/null 2>&1 && curl -fsS http://localhost:3000/ >/dev/null 2>&1 && break
@@ -317,7 +317,7 @@ jobs:
         run: |
           pkill -f "uvicorn app.main:app" || true
           sleep 1
-          (cd backend && uv sync --locked && nohup uv run uvicorn app.main:app --port 8000 > ../api-limited.log 2>&1 &)
+          (cd backend && uv sync --locked && nohup uv run uvicorn app.main:app --port 8000 --timeout-keep-alive 65 > ../api-limited.log 2>&1 &)
           for i in $(seq 1 60); do curl -fsS http://localhost:8000/api/health/live >/dev/null 2>&1 && break; sleep 1; done
           scripts/smoke.sh
       - name: Logs on failure
