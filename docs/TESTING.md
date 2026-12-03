@@ -42,8 +42,13 @@ refuses to score rather than invent anything; that is a bug worth reporting in a
    [`fixtures/attempts/`](../fixtures/attempts) (download a file from GitHub, then upload it): `girl_good.mp4`
    scores high, `girl_late_0_4s.mp4` loses timing points, `girl_left_arm_out.mp4` gets a left-elbow note at ~8 s,
    `boy_wrong_dance.mp4` (a different dance) scores low. These are attempts at the **Earphones groove** sample.
+   For the **Full-body studio groove** sample: `man_good.mp4` scores high with no corrections, `man_knees_bent.mp4`
+   gets "Straighten your left knee" at ~24 s.
 4. **Review** — score with its confidence, the coach summary, timestamped notes with **Replay**, the colored
    side-by-side overlay. Press **Practise weakest section** to loop on what needs work.
+   **Two people in the video?** Upload [`fixtures/multi/duo_girl_left.mp4`](../fixtures/multi/duo_girl_left.mp4) as a
+   dance or as an attempt: the app stops at "Who should we follow?", and everything after follows the person you pick
+   (**Follow someone else** switches).
 5. **Progress** — the studio dashboard shows latest / best / history per dance and section.
 6. **Privacy** — delete an attempt or a dance; **Your data** panel on the studio page → retention choice and **Delete all my data**.
 

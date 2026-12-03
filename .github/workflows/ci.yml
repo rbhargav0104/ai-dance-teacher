@@ -401,6 +401,8 @@ jobs:
           npx --yes @devcontainers/cli@0.90.0 exec --workspace-folder . bash -lc 'scripts/start.sh && scripts/wait-ready.sh'
       - name: Forward the container's port 3000 to the runner (as Codespaces does) + install Playwright
         run: |
+          # FFmpeg on the runner turns fixture clips into the fake-webcam .y4m and section cuts for the browser checks.
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
           CID=$(docker ps -q --filter "label=devcontainer.local_folder=$GITHUB_WORKSPACE" | head -n1)
           CID=${CID:-$(docker ps -lq)}
           IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$CID")

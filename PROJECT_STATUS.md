@@ -14,7 +14,7 @@ _Last updated: 2026-12-03 ~15:00 IST (build session 19)_
 | 5 | Learner capture + real learner pose | **tested** | Exit gate met (evidence below), ~1.5 days ahead of plan. Real webcam path verified with Chromium's fake camera fed real footage; a human webcam + phone camera not tried yet. |
 | 6 | Normalized alignment | **tested** | Exit gate met on real footage (evidence below). |
 | A2 | Choose the dancer (multi-person videos) | **tested** | Amendment exit gate met on real composited footage + Playwright desktop/mobile (evidence below). Scores follow automatically once Outcome 7 exists. |
-| 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. Gap: no third reference dance and no real wrong-limb fixture (synthetic tests cover wrong arm/elbow). |
+| 7 | Versioned scoring | **tested** | Exit gate met on real footage, 2 references (evidence below), two days ahead of plan. A third, full-body reference + knee/late/good attempts were added in session 16. Gap: wrong-limb fixtures are pixel splices of real footage, not a person deliberately dancing it wrong; no human-rated attempts. |
 | 8 | Actionable feedback | **tested** | Exit gate met on real footage incl. a new real wrong-arm fixture + its mirror image (evidence below), two days ahead of plan. Session 16: first real **leg** correction checked (spliced squat → "Straighten your left knee"). Session 17: `feedback-2` removes the false arm corrections on the full-body clip (foreshortened arms, tracking edges, fast sweeps); the re-encoded full-body performance now gets none. |
 | 9 | Report, repeat, dashboard | **tested** | Exit gate met on real footage + Playwright desktop/iPhone 13 (evidence below), two days ahead of plan. The coach summary is rule-based (`coach-1`), not a language model. |
 | 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
@@ -621,14 +621,14 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   (legs ~95 % on the full-body clip); the overlay still colours those moments from joint positions, but no arm-shape
   *sentence* is given there. A held arm shape that is only wrong while pointing at the camera is not named. Scoring's
   joint-angle component (`score-1`) still uses every measured angle.
-- Feedback: thresholds (20°/35° angles, 12°/25° tilt, 0.2 s/0.3 s timing, 6 % pace) calibrated on 2 references (legs
-  cropped, so no knee/hip notes have been seen on real footage) + variants; not rated by a human teacher. Tilt is judged
+- Feedback: thresholds (20°/35° angles, 12°/25° tilt, 0.2 s/0.3 s timing, 6 % pace) calibrated on 3 references (two crop
+  the legs; the full-body clip gave the first real knee note, session 16) + variants; not rated by a human teacher. Tilt is judged
   in the picture plane only (no forward/back). The wrong-arm fixture is a pixel splice; splices at 4–5.75 s lost body tracking on the
   CI runner (not locally), so it moved to 8–9.75 s, where the original is tracked in every frame. On the CI
   runner the unflipped splice is still untracked ("not judged"), the flipped one is named correctly. Angle/tilt
   differences within 0.5 s of an untracked span are ignored (a clean re-encode produced false elbow runs there on CI).
-- Scoring: half-credit errors and gates calibrated on 2 references (both crop the legs) + their FFmpeg variants; no
-  third reference, no real wrong-limb fixture, no human-rated attempts. Rhythm uses body-motion envelopes only (no
+- Scoring: half-credit errors and gates calibrated on 3 references (two crop the legs) + their FFmpeg variants;
+  wrong-limb fixtures are pixel splices; no human-rated attempts. Rhythm uses body-motion envelopes only (no
   audio) and is labelled experimental. A camera attempt whose recording doesn't line up with the section start can
   honestly be suppressed (seen with the looping fake camera).
 - Smoothing parameters and gate thresholds (55%/85% coverage, 20% multi-person, 0.5 visibility) are spec defaults checked

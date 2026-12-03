@@ -4,7 +4,7 @@
 
 A private computer-vision dance coach: upload choreography, see it broken into teachable sections, practice, and get real pose-based feedback. Scores come only from measured movement — never invented.
 
-> 🚧 Under active construction (Nov 24 – Dec 4, 2026). `PROJECT_STATUS.md` says exactly what works today; `docs/MASTER_PROMPT.md` is the full spec.
+> MVP built Nov 24 – Dec 4, 2026. `PROJECT_STATUS.md` says exactly what is verified (and what isn't); `docs/MASTER_PROMPT.md` is the full spec.
 
 ## How to test (2 clicks)
 
