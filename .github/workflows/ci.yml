@@ -382,7 +382,8 @@ jobs:
 
   devcontainer:
     # The Codespaces path: build the dev container from .devcontainer/, run its create + start hooks,
-    # then smoke-test the app *inside* it (what the owner gets after "Create codespace").
+    # then smoke-test the app *inside* it (what the owner gets after "Create codespace") and run the browser
+    # checks against it through a forwarded port 3000.
     needs: [backend, frontend]
     runs-on: ubuntu-24.04
     steps:
@@ -398,6 +399,28 @@ jobs:
       - name: Restart hook is idempotent
         run: |
           npx --yes @devcontainers/cli@0.90.0 exec --workspace-folder . bash -lc 'scripts/start.sh && scripts/wait-ready.sh'
+      - name: Forward the container's port 3000 to the runner (as Codespaces does) + install Playwright
+        run: |
+          CID=$(docker ps -q --filter "label=devcontainer.local_folder=$GITHUB_WORKSPACE" | head -n1)
+          CID=${CID:-$(docker ps -lq)}
+          IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$CID")
+          echo "dev container $CID at $IP"
+          nohup node scripts/e2e/tcp-forward.cjs 3000 "$IP" 3000 >/tmp/forward.log 2>&1 &
+          sleep 1 && curl -fsS http://localhost:3000/api/health >/dev/null && echo "port 3000 reachable"
+          mkdir -p /tmp/pw e2e-shots
+          (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium)
+      - name: Inside the dev container — practice with the fake webcam (real learner pose)
+        run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/practice.cjs e2e-shots/devcontainer-practice
+      - name: Inside the dev container — spec §34 acceptance walk (items 1–18)
+        run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/acceptance.cjs e2e-shots/devcontainer-acceptance
+      - name: Inside the dev container — visual QA (desktop + iPhone 13)
+        run: NODE_PATH=/tmp/pw/node_modules node scripts/e2e/visual-qa.cjs e2e-shots/devcontainer-visual-qa
+      - name: Upload dev-container screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devcontainer-screenshots
+          path: e2e-shots
       - name: Logs on failure
         if: failure()
         run: npx --yes @devcontainers/cli@0.90.0 exec --workspace-folder . bash -lc 'tail -n 100 /tmp/adt/api.log /tmp/adt/web.log' || true
