@@ -91,13 +91,10 @@ async function run(browser, ctxOpts, name, samples) {
     await card.first().click();
   };
   const toLibrary = async () => {
-    // Every studio page has a link back to the library ("All dances" / brand); use the visible one.
-    // Practice/review pages link to their dance, the dance page links to the library.
-    if ((await vis(page, 'a[href="/studio"]').count()) === 0) {
-      await vis(page, 'a[href^="/studio/projects/"]:not([href*="/practice"]):not([href*="/debug"])').first().click();
-      await page.waitForURL(/\/studio\/projects\/[^/?]+$/, { timeout: 15000 });
-    }
-    await vis(page, 'a[href="/studio"]').first().click();
+    // Every page's header has a "Your dances" link to the library (session 19: practice/review pages had none).
+    const link = vis(page, 'header a[href="/studio"]');
+    check((await link.count()) === 1, `${name}: header links to the library from ${new URL(page.url()).pathname}`);
+    await link.first().click();
     await page.waitForURL(/\/studio(\?|$)/, { timeout: 15000 });
   };
   const hist = async (dir, re) => {
@@ -183,9 +180,9 @@ async function run(browser, ctxOpts, name, samples) {
   await shot('library-after-attempt');
 
   // ---- 3. Delete the attempt on its review page → Back shows it's gone -----------------------
-  await hist('back', new RegExp(`/studio/projects/${A.id}$`));
+  // (The header link took the practice page straight to the library.)
+  await hist('back', new RegExp(`/studio/projects/${A.id}/practice$`));
   await hist('forward', /\/studio$/);
-  await hist('back', new RegExp(`/studio/projects/${A.id}$`));
   await hist('back', new RegExp(`/studio/projects/${A.id}/practice$`));
   // (Opening the library from the practice page dropped the review from Forward history.)
   await tid(page, 'attempt-list').locator(`a[href="/studio/practice/${att}"]`).first().click();

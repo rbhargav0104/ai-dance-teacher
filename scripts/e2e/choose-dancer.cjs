@@ -5,6 +5,11 @@
 //    picks person 1 (left) → analysis re-runs → Learn Mode opens, "Following person 1 (left)",
 //    and every measured frame's hips are on the left half;
 //  - iPhone 13: "Follow someone else" → person 2 (right) → every measured frame on the right half;
+//  - practice attempt (session 19): the same duo uploaded as an attempt on the girl's sample dance
+//    through the practice page's file picker → the review page shows the picker; desktop picks
+//    person 1 (the girl) → every attempt frame on the left, the score card shows the stored
+//    report; iPhone 13 "Follow someone else" → person 2 (the boy) → every frame on the right, and
+//    the boy (a different dance) scores lower than the girl on the stored reports;
 //  - no console errors and no horizontal overflow anywhere.
 // Needs a READY stack on :3000 and Playwright. Usage: node scripts/e2e/choose-dancer.cjs [outdir]
 const fs = require('fs');
@@ -15,6 +20,7 @@ const WEB = process.env.WEB || 'http://localhost:3000';
 const OUT = path.resolve(process.argv[2] || '.');
 const ROOT = path.resolve(__dirname, '..', '..');
 const DUO = path.join(ROOT, 'fixtures', 'multi', 'duo_girl_left.mp4');
+const GIRL_SAMPLE = 'mixkit_girl_earphones_28306';
 
 const check = (ok, msg) => {
   if (!ok) throw new Error('FAILED: ' + msg);
@@ -128,6 +134,102 @@ const check = (ok, msg) => {
     check(/person 2 \(right\)/.test(following), 'mobile page follows person 2 (right)');
     await noOverflow(page, 'mobile learn');
     await page.screenshot({ path: path.join(OUT, 'mobile-following-right.png'), fullPage: true });
+    await ctx.close();
+  }
+
+  // ---- Practice attempt with two people (A2 on the learner side) ------------------------------
+  // The girl's sample dance, analysed by the real pipeline; the duo clip is uploaded as an attempt.
+  const girl = await j(await fetch(WEB + '/api/projects/sample', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ sample_id: GIRL_SAMPLE }) }));
+  const girlReady = await waitStatus(girl.id, ['analyzed', 'failed']);
+  check(girlReady.status === 'analyzed', `girl sample analysed (${girlReady.status})`);
+  const attempt = async (aid) => j(await fetch(WEB + '/api/practice-sessions/' + aid, { headers: H }));
+  const waitAttempt = async (aid, done) => {
+    let a;
+    for (let i = 0; i < 240; i++) {
+      a = await attempt(aid);
+      if (done(a)) return a;
+      if (a.status === 'failed') break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    throw new Error(`attempt ${aid} stuck: ${a && a.status} ${a && a.error_code}`);
+  };
+  const attemptSide = async (aid) => {
+    const poses = await j(await fetch(WEB + `/api/practice-sessions/${aid}/poses`, { headers: H }));
+    const xs = poses.frames.filter((f) => f.valid).map((f) => (f.data.landmarks[23][0] + f.data.landmarks[24][0]) / 2);
+    return { n: xs.length, left: xs.filter((x) => x < 0.5).length, right: xs.filter((x) => x >= 0.5).length };
+  };
+  const report = async (aid) => (await j(await fetch(WEB + `/api/practice-sessions/${aid}/report`, { headers: H }))).report;
+  const pickerReady = async (page) => {
+    await page.waitForSelector('[data-testid=subject-picker]', { timeout: 120000 });
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid=subject-picker] img');
+      return img && img.complete && img.naturalWidth > 0;
+    });
+  };
+  const scoreShown = async (page, rep, label) => {
+    await page.waitForSelector('[data-testid=score-overall], [data-testid=score-withheld]', { timeout: 90000 });
+    if (rep.status === 'scored' || rep.status === 'qualified') {
+      const shown = await page.getByTestId('score-overall').innerText();
+      check(shown.includes(String(Math.round(rep.overall))), `${label}: score card shows the stored ${Math.round(rep.overall)} (${rep.status})`);
+    } else {
+      check(await page.getByTestId('score-withheld').isVisible(), `${label}: score withheld on screen as stored (${rep.status})`);
+    }
+  };
+  let attemptId;
+  let girlReport;
+  {
+    const { ctx, page } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, 'desktop-attempt');
+    await page.goto(`${WEB}/studio/projects/${girl.id}/practice`);
+    for (let i = 0; i < 20 && (await page.locator('[data-testid=attempt-file]').count()) === 0; i++) {
+      await page.getByTestId('mode-upload').click().catch(() => {});
+      await page.waitForTimeout(500);
+    }
+    await page.getByTestId('attempt-file').setInputFiles(DUO);
+    await page.getByTestId('submit-file').click();
+    await page.waitForURL(/\/studio\/practice\/[^/]+$/, { timeout: 60000 });
+    attemptId = page.url().split('/').pop().split(/[?#]/)[0];
+    const stoppedA = await waitAttempt(attemptId, (a) => a.status === 'needs_subject');
+    check(stoppedA.subject && stoppedA.subject.candidates.length === 2, 'two-person attempt → "Who should we follow?" with 2 candidates, nothing scored');
+    const early = await fetch(WEB + `/api/practice-sessions/${attemptId}/report`, { headers: H });
+    check(early.status === 409, `no report before a dancer is chosen (${early.status})`);
+    await pickerReady(page);
+    check((await page.locator('[data-testid=score-overall]').count()) === 0, 'no score on screen while the choice is open');
+    await noOverflow(page, 'desktop attempt picker');
+    await page.screenshot({ path: path.join(OUT, 'desktop-attempt-picker.png'), fullPage: true });
+    await page.getByTestId('subject-person-1').click();
+    const a1 = await waitAttempt(attemptId, (a) => a.status === 'analyzed' && a.subject && a.subject.choice && a.subject.choice.person === 1 && a.subject.followed);
+    const side = await attemptSide(attemptId);
+    check(side.n > 40 && side.right === 0, `attempt follows the girl on the left (${side.left} left / ${side.right} right, ${a1.status})`);
+    girlReport = await report(attemptId);
+    await scoreShown(page, girlReport, 'desktop, person 1');
+    const following = await page.getByTestId('subject-following').textContent();
+    check(/person 1 \(left\)/.test(following), `attempt page says whom it follows: "${following.trim().slice(0, 80)}"`);
+    await noOverflow(page, 'desktop attempt review');
+    await page.screenshot({ path: path.join(OUT, 'desktop-attempt-following-left.png'), fullPage: true });
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open({ ...devices['iPhone 13'] }, 'mobile-attempt');
+    await page.goto(`${WEB}/studio/practice/${attemptId}`);
+    await page.getByTestId('follow-someone-else').click({ timeout: 60000 });
+    await pickerReady(page);
+    check((await page.getByTestId('subject-person-1').getAttribute('aria-pressed')) === 'true', 'attempt: current choice marked');
+    await noOverflow(page, 'mobile attempt picker');
+    await page.getByTestId('subject-person-2').click();
+    await waitAttempt(attemptId, (a) => a.status === 'analyzed' && a.subject && a.subject.choice && a.subject.choice.person === 2 && a.subject.followed);
+    const side = await attemptSide(attemptId);
+    check(side.n > 40 && side.left === 0, `attempt now follows the boy on the right (${side.left} left / ${side.right} right)`);
+    const boyReport = await report(attemptId);
+    await scoreShown(page, boyReport, 'mobile, person 2');
+    const g = girlReport.overall;
+    const b = boyReport.overall;
+    if (g != null && b != null) {
+      check(g > b, `the boy (another dance) scores lower than the girl on the girl's dance (${b.toFixed(1)} < ${g.toFixed(1)})`);
+    } else {
+      console.log(`note - a score was withheld (girl ${girlReport.status}, boy ${boyReport.status}); relation not compared`);
+    }
+    await noOverflow(page, 'mobile attempt review');
+    await page.screenshot({ path: path.join(OUT, 'mobile-attempt-following-right.png'), fullPage: true });
     await ctx.close();
   }
 

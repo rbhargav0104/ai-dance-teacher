@@ -82,9 +82,13 @@ export function StatusPill() {
         <button
           type="button"
           onClick={retry}
-          className="rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-lime hover:text-ink"
+          aria-label="Retry"
+          className="flex size-9 items-center justify-center rounded-full border border-line text-muted transition hover:border-lime hover:text-ink sm:size-auto sm:px-3 sm:py-1.5 sm:text-xs"
         >
-          Retry
+          <svg viewBox="0 0 16 16" className="size-4 sm:hidden" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+            <path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" />
+          </svg>
+          <span className="hidden sm:inline">Retry</span>
         </button>
       )}
     </div>

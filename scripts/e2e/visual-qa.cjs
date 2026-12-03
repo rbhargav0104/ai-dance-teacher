@@ -92,6 +92,31 @@ const ROOT = path.resolve(__dirname, '..', '..');
       catch (e) { console.log(`note screenshot ${label}-${name} skipped: ${e.message.split('\n')[0]}`); }
     }
   }
+  // Header at phone/tablet widths in its narrowest (READY) and widest (OFFLINE + Retry) states: brand,
+  // library link, pill and Retry must not overlap or overflow (session 19: the logo and the new
+  // "Your dances" link overlapped the pill at 320–390 px).
+  for (const [w, h] of [[320, 568], [375, 667], [390, 844], [430, 932], [640, 900], [768, 1024]]) {
+    for (const offline of [false, true]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      if (offline) await page.route('**/api/**', (r) => r.abort());
+      await page.goto(WEB + '/studio');
+      const want = offline ? 'OFFLINE' : 'READY';
+      const ok = await page.waitForSelector(`header [data-state=${want}]`, { timeout: 30000 }).then(() => true, () => false);
+      const r = await page.evaluate(() => {
+        const els = [...document.querySelectorAll('header > div > a, header nav > a, header [role=status], header button')];
+        const boxes = els.map((e) => {
+          const b = e.getBoundingClientRect();
+          return { l: b.left, r: b.left + Math.max(b.width, e.scrollWidth) };
+        }).sort((x, y) => x.l - y.l);
+        const clash = boxes.some((b, i) => i > 0 && b.l < boxes[i - 1].r - 0.5);
+        return { clash, boxes: boxes.map((b) => [Math.round(b.l), Math.round(b.r)]), over: document.documentElement.scrollWidth - window.innerWidth, right: Math.max(...boxes.map((b) => b.r)) };
+      });
+      check(ok && !r.clash && r.over <= 0 && r.right <= w, `${w}px ${want} header: ${JSON.stringify(r.boxes)} — no overlap, overflow ${r.over}px`);
+      await page.screenshot({ path: path.join(OUT, `header-${want.toLowerCase()}-${w}.png`), clip: { x: 0, y: 0, width: w, height: 72 } });
+      await ctx.close();
+    }
+  }
   check(errors.length === 0, `no console errors (${errors.length})${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
   await browser.close();
   await fetch(WEB + '/api/me', { method: 'DELETE', headers: H }).catch(() => {});

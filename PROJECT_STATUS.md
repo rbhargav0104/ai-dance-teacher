@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-03 ~03:30 IST (build session 18)_
+_Last updated: 2026-12-03 ~15:00 IST (build session 19)_
 
 ## Outcomes
 
@@ -20,7 +20,23 @@ _Last updated: 2026-12-03 ~03:30 IST (build session 18)_
 | 10 | Production identity + durable infra | **tested** | Exit gate met on SQLite *and* PostgreSQL (evidence below): isolation sweep + signed media; real worker processes killed / stopped mid-job. Delivered: Postgres, `SKIP LOCKED` worker processes, Supabase access-token auth, RLS, private S3 storage (Supabase Storage S3 / MinIO), rate limits, observability, and (session 13) the browser sign-in for `AUTH_MODE=supabase` (email code or PKCE link, sign out, token renewal, account deletion). Unverified: against a real Supabase project (none exists; owner supplies no accounts) — tested with real JWKS-signed tokens, Supabase-style `auth.uid()` RLS on Postgres 16, an S3 server, and a local Supabase Auth stand-in for the browser flow (the real GoTrue binary couldn't be run here). |
 | 11 | One-click owner testing + deployment prep (adapted) | **tested** | Codespaces dev container, `docker compose up` (production layout) and the spec §34 acceptance walk (items 1–18) all verified in CI (evidence below). Vercel/Railway/Supabase configs + `deployment/RUNBOOK.md` prepared, **not deployed** (no accounts, by design). Unverified: a real Codespace in the owner's account (CI runs the same dev container with the devcontainers CLI). |
 
-States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Session 16 (Dec 2 early): honest-state browser check (LIMITED / RECOVER / OFFLINE, desktop + iPhone 13) in CI; full-body reference + 3 attempt fixtures; alignment `align-2` fix for attempts longer than 30 s. Session 17 (Dec 2 pm): `feedback-2` — false arm corrections on the full-body clip fixed (evidence below). Session 18 (Dec 3 early): back/forward stale-state audit (`navigation.cjs`, desktop + iPhone 13, in CI) — found and fixed a media-stream 500 when a video is deleted mid-playback and a library notice that outlived its moment. Next: Dec 4 handover (final acceptance in CI + a clean Codespaces-equivalent container, README check).
+States: planned → implemented → tested → deployed. Outcome 10 backend done Nov 30 early (planned Dec 2). Ahead of the revised plan: Outcome 6 done Nov 27 pm (planned Nov 29). A2 (choose the dancer) done Nov 28 early. Outcome 7 done Nov 28 pm (planned Nov 30). Outcome 8 done Nov 29 early (planned Dec 1). Outcome 9 done Nov 29 pm (planned Dec 1). Outcome 11 done Dec 1 early (planned Dec 3). Session 15 (Dec 1 pm): visual QA pass started — `scripts/e2e/visual-qa.cjs` (every studio page, desktop + iPhone 13, real data) in CI; fixes below. Session 16 (Dec 2 early): honest-state browser check (LIMITED / RECOVER / OFFLINE, desktop + iPhone 13) in CI; full-body reference + 3 attempt fixtures; alignment `align-2` fix for attempts longer than 30 s. Session 17 (Dec 2 pm): `feedback-2` — false arm corrections on the full-body clip fixed (evidence below). Session 18 (Dec 3 early): back/forward stale-state audit (`navigation.cjs`, desktop + iPhone 13, in CI) — found and fixed a media-stream 500 when a video is deleted mid-playback and a library notice that outlived its moment. Session 19 (Dec 3 pm): A2 on the learner side checked in the browser (two-person practice attempt → picker → each dancer followed and scored), header "Your dances" link on every page, header fit checked at 320–768 px in READY and OFFLINE (found and fixed an overlap). Next: Dec 4 handover (final acceptance in CI + a clean Codespaces-equivalent container, README check).
+
+### Session 19 — evidence (2026-12-03 pm): two-person practice attempts, header navigation
+- *A2 on the learner side, browser* (`node scripts/e2e/choose-dancer.cjs`, already a CI step in `smoke`; 2 local passes,
+  ~65 s): the real duo clip (`fixtures/multi/duo_girl_left.mp4`) uploaded as an attempt on the girl's sample dance
+  through the practice page's file picker → attempt stops at "Who should we follow?" with 2 candidates, report API 409,
+  no score on screen → desktop picks person 1 → all 90 measured attempt frames on the left, score card = stored report
+  (73, qualified: the clip covers 8 s of the 16 s dance) → iPhone 13 "Follow someone else" → person 2 → all 85 frames on
+  the right, score card = the new stored report (23, qualified) — the boy's different dance scores lower than the girl
+  on the girl's dance; no overflow, no console errors.
+- *Header* (`site-header.tsx`, `studio-status.tsx`): a "Your dances" link to the library on every page (icon on phones;
+  closes the "no direct link from practice/review to the library" gap). `visual-qa.cjs` now checks the header at
+  320/375/390/430/640/768 px in READY and OFFLINE (+Retry): no overlap, no overflow. **Found and fixed**: OFFLINE on a
+  390 px phone, the brand text ran under the status pill (also true before this session once Retry showed); the logo
+  mark had been squeezed to 0 px on phones. Now: phones show the brand text (or only the mark below 380 px) and an icon
+  Retry; the status still re-checks every 15 s and studio pages keep their "Try again" button. Screenshots looked at.
+- `navigation.cjs` uses the header link from every page (asserts it is there) and its history steps follow it.
 
 ### Session 18 — evidence (2026-12-03): back/forward stale-state audit
 - *Browser* (`node scripts/e2e/navigation.cjs`, new CI step in `smoke`; 2 consecutive local passes, ~3 min): one page
@@ -585,7 +601,7 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   separated. Candidates come from one frame (the clearest with everyone apart) — someone who only appears at other
   times isn't offered. Picking re-runs MediaPipe (~10 s for a short clip) instead of reusing cached detections.
   Re-choosing a reference regenerates its automatic sections (manual section edits are lost). Practice-attempt picker
-  is API-tested and uses the same component, but the browser check covers the reference page only.
+  is API-tested and browser-checked (session 19, desktop + iPhone 13).
 - Torso scale measured 0.48× (not 0.6×) on the 60%-scaled variant (hips on the frame edge) — handled in alignment by the
   limb-ratio body-size factor and per-pair scale fit.
 
@@ -637,8 +653,6 @@ States: planned → implemented → tested → deployed. Outcome 10 backend done
   practice, review; delete + Back/Forward; `?section=`): every page shows the API's current state. On Back to a
   deleted attempt the kept page briefly re-requests its sub-resources (clean 404s) before showing "isn't here".
   Not covered by the audit: the debugger and alignment pages (read-only views of one resource), the sign-in screen.
-- There's no direct link from a practice/review page to the library (go via the dance's "All dances" link or the
-  header logo → landing → studio).
 
 ## Owner action needed
 _None. The owner only tests. Sessions source every asset themselves (see `docs/SOURCING.md`)._

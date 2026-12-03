@@ -638,3 +638,28 @@ Commands and results:
 
 Next: Dec 4 handover — final §34 acceptance in CI and in a clean Codespaces-equivalent container, README "How to test
 (2 clicks)" check, final PROJECT_STATUS.
+
+## Session 19 — 2026-12-03 13:44–~15:15 IST (two-person attempts in the browser, header navigation + fit)
+
+Start: `main` = 003963c, `build` = fe7a9b3 (run-log line only; CI green). Fresh `scripts/setup.sh` → OK (22 s);
+`scripts/start.sh` + `scripts/smoke.sh` → SMOKE OK (previous exit gates hold).
+
+Delivered:
+- `choose-dancer.cjs`: A2 for practice attempts in the browser — duo clip uploaded as an attempt via the file picker →
+  picker on the review page → person 1 (girl) on desktop, person 2 (boy) on iPhone 13; frames on the chosen side only,
+  score card = stored report each time, the boy scores lower on the girl's dance (22.6 < 73.1).
+- Header "Your dances" link on every page (icon on phones); `navigation.cjs` uses and asserts it.
+- `visual-qa.cjs`: header fit at 6 widths × READY/OFFLINE. Found an overlap (brand under the pill at 390 px OFFLINE;
+  logo squeezed to 0 px on phones) → fixed (icon Retry on phones, brand text hidden below 380 px with the mark shown).
+
+Commands and results:
+- `node scripts/e2e/choose-dancer.cjs` → CHOOSE DANCER CHECK OK (first run, and again after the header fix).
+- `node scripts/e2e/visual-qa.cjs` → first FAILED on 390 px OFFLINE (overlap measured 16–224 vs pill at 179) → fixed →
+  VISUAL QA OK (12 header checks).
+- `node scripts/e2e/navigation.cjs` → first TimeoutError (history assumed the library was reached via the dance page) →
+  script fixed → NAVIGATION CHECK OK ×2.
+- `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK (78 s).
+- `cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build` → clean, 131 passed.
+- Backend untouched this session.
+
+Next: Dec 4 handover — final §34 acceptance in CI and a clean Codespaces-equivalent container, README check, final status.
