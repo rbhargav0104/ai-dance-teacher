@@ -1,6 +1,27 @@
 # Project status
 
-_Last updated: 2026-12-04 ~04:00 IST (build session 20)_
+_Last updated: 2026-12-04 ~14:30 IST (build session 21 — final handover)_
+
+## Handover summary (end of the 10-day build, 2026-12-04)
+
+**Verified** (CI green on `main` across all 7 jobs: backend on SQLite, backend on PostgreSQL 16, frontend, smoke, production
+layout, `docker compose`, and the Codespaces dev container):
+- Every outcome 0–11 and amendments A1 (3D avatar teacher with voice) and A2 (pick the dancer) met its exit gate on
+  real footage through the real MediaPipe pipeline (evidence per outcome below). No simulated scores or feedback; analysis
+  that can't run shows LIMITED and is refused server-side.
+- Spec §34 acceptance (items 1–18) passes in one browser flow in CI, inside the dev container, and in session 21 in
+  a fresh clone (`scripts/setup.sh` 22 s → `scripts/start.sh` → SMOKE OK → ACCEPTANCE CHECK OK in 85 s → VISUAL QA OK).
+- Desktop (1440×900) and iPhone 13 checked by browser scripts on every CI run: practice with a fake webcam fed real
+  footage, Teacher Mode, feedback + replay, progress, choosing the dancer, honest states, back/forward, visual QA.
+
+**Not verified** (see "Known gaps" for detail): a human dancing in front of a real laptop or phone camera; spoken
+audio heard by a person and avatar frame rate on a real GPU; a real Codespace opened in the owner's account (CI runs the
+identical container); hosted Supabase/Vercel/Railway (prepared in `deployment/`, not deployed — no accounts); scoring
+and feedback thresholds rated by a human teacher (calibrated on 3 licensed references + FFmpeg variants).
+
+**Left / next if work continues**: try it with real people and cameras and recalibrate thresholds from those attempts;
+deploy using `deployment/RUNBOOK.md`; optional skinned v2 avatar; floor travel for the avatar; use world landmarks for
+3-D angles.
 
 ## Outcomes
 

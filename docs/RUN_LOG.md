@@ -699,3 +699,18 @@ Commands and results:
 
 Next (final session, Dec 4 pm): re-check CI on `main`, final PROJECT_STATUS handover summary, owner message with the
 2-click test path. No new features.
+
+## Session 21 — 2026-12-04 13:43–~14:45 IST (final handover; no new features)
+
+Start: `main` = 5d74556, `build` = 0b08905 (status + run log only); CI green on both (runs 47211336257, 47211339485).
+
+Delivered:
+- PROJECT_STATUS "Handover summary": what is verified, what isn't, what's left.
+
+Commands and results:
+- Fresh clone of `build` in the scratchpad: `scripts/setup.sh` → OK (22 s); `scripts/start.sh` → "studio: ready";
+  `scripts/smoke.sh` → SMOKE OK; `node scripts/e2e/acceptance.cjs` → ACCEPTANCE CHECK OK (85 s);
+  `node scripts/e2e/visual-qa.cjs` → VISUAL QA OK (0 console errors). Score card screenshot looked at.
+- Code untouched this session; CI on `build` re-run for the docs commit before fast-forwarding `main` (result below).
+
+Next: the build window ends today. Owner tests via the Codespaces badge in the README / docs/TESTING.md.
