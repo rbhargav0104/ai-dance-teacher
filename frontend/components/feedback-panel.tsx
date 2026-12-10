@@ -191,7 +191,7 @@ function Row({ it, active, onReplay }: { it: FeedbackItem; active: boolean; onRe
           onClick={() => onReplay(it, false)}
           data-testid="feedback-replay"
           aria-label={`Replay ${clockTenths(it.replay.learner_start)} to ${clockTenths(it.replay.learner_end)}: ${it.message}`}
-          className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 font-display text-[11px] font-semibold uppercase tracking-[0.12em] transition hover:-translate-y-0.5 ${isCorrection(it) || it.category === "positive" ? "border-lime/60 text-lime" : "border-line text-ink"}`}
+          className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 font-display text-[11px] font-semibold transition hover:-translate-y-0.5 ${isCorrection(it) || it.category === "positive" ? "border-lime/60 text-lime" : "border-line text-ink"}`}
         >
           <svg viewBox="0 0 24 24" className="size-3.5" aria-hidden>
             <path d="M7 4.5v15l13-7.5z" fill="currentColor" />

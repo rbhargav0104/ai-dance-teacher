@@ -220,7 +220,7 @@ function Ctl({ children, onClick, label, primary }: { children: React.ReactNode;
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`rounded-full px-4 py-2 font-mono text-xs uppercase tracking-[0.12em] transition ${
+      className={`rounded-full px-4 py-2 font-mono text-sm transition ${
         primary ? "bg-lime text-studio hover:-translate-y-0.5" : "border border-line text-ink hover:border-lime/60"
       }`}
     >

@@ -326,7 +326,7 @@ function CameraIntro({
 }) {
   const problem = phase.kind === "problem" ? CAMERA_HELP[phase.problem] : null;
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center-safe gap-4 overflow-y-auto bg-[radial-gradient(circle_at_50%_30%,rgba(193,248,106,0.10),transparent_60%)] p-5 text-center">
+    <div className="absolute inset-0 flex flex-col items-center justify-center-safe gap-4 overflow-y-auto bg-[radial-gradient(circle_at_50%_30%,rgba(108,84,200,0.22),transparent_60%)] p-5 text-center">
       {problem ? (
         <div role="alert" className="max-w-md" data-testid="camera-problem">
           <p className="font-display text-lg font-semibold text-danger">{problem.title}</p>

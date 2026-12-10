@@ -167,7 +167,7 @@ function AccountBar({ email, onSignOut }: { email: string | null; onSignOut: () 
         <button
           type="button"
           onClick={onSignOut}
-          className="shrink-0 rounded-full border border-line px-3 py-1 font-mono uppercase tracking-[0.14em] text-ink hover:border-lime"
+          className="shrink-0 rounded-full border border-line px-3 py-1 font-mono text-ink hover:border-lime"
         >
           Sign out
         </button>

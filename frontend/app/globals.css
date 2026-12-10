@@ -1,22 +1,25 @@
 @import "tailwindcss";
-@import "@fontsource-variable/unbounded";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/inter";
 
-/* Dark private studio + electric-lime movement signals (spec section 7). */
+/* "Stage" redesign (owner, 2026-12-11, EDGE-inspired): night-stage ground, coral accent, lavender teacher.
+   Token names are kept from the first design so components need no churn: `lime` is the ACCENT
+   (coral), `track` the secondary (lavender). */
 @theme {
-  --color-studio: #10120f;
-  --color-raised: #1a1d17;
-  --color-raised-2: #22261e;
-  --color-line: #33382e;
-  --color-lime: #c1f86a;
-  --color-track: #9bea35;
-  --color-ink: #f1f4eb;
-  --color-muted: #a2aa98;
-  --color-amber: #f5b84b;
-  --color-danger: #ff7a66;
+  --color-studio: #0b0a10;
+  --color-raised: #17151f;
+  --color-raised-2: #221f2e;
+  --color-line: #2b2838;
+  --color-lime: #ff7a59;
+  --color-track: #c9beff;
+  --color-ink: #f5f1ea;
+  --color-muted: #b3aec2;
+  --color-amber: #ffb547;
+  --color-danger: #ff5d73;
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: "Unbounded Variable", var(--font-geist-sans), sans-serif;
+  --font-sans: "Inter Variable", var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Inter Variable", var(--font-geist-sans), ui-sans-serif, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", var(--font-geist-sans), sans-serif;
 
   --animate-drift: drift 9s ease-in-out infinite;
   --animate-pulse-dot: pulse-dot 2.4s ease-in-out infinite;
@@ -40,14 +43,15 @@
 }
 
 html {
+  font-variant-numeric: tabular-nums;
   background: var(--color-studio);
   color: var(--color-ink);
 }
 
 body {
   background:
-    radial-gradient(60rem 40rem at 85% -10%, rgb(193 248 106 / 0.08), transparent 60%),
-    radial-gradient(40rem 30rem at -10% 110%, rgb(155 234 53 / 0.05), transparent 60%),
+    radial-gradient(60rem 40rem at 80% -10%, rgb(108 84 200 / 0.18), transparent 60%),
+    radial-gradient(40rem 30rem at -10% 110%, rgb(255 122 89 / 0.06), transparent 60%),
     var(--color-studio);
   font-family: var(--font-sans);
 }

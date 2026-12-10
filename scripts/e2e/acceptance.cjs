@@ -141,6 +141,8 @@ const scoreText = (v) => (v == null || !Number.isFinite(v) ? '—' : String(Math
   // ---- 5. Real skeleton + debug data -------------------------------------------------------------
   const poses = await api(`/api/projects/${pid}/poses`);
   const q = poses.quality;
+  // The debugger link lives in the collapsed "Video details" section (redesign 2026-12-11).
+  await page.locator('[data-testid="video-details"]:visible summary').click();
   await page.getByRole('link', { name: 'Open pose debugger' }).click();
   await page.waitForURL(/\/debug$/, { timeout: 30000 });
   const stage = page.locator('section[aria-label="Video with measured skeleton"]:visible');
@@ -367,6 +369,8 @@ const scoreText = (v) => (v == null || !Number.isFinite(v) ? '—' : String(Math
   check(12, JSON.stringify(rep1.report) === JSON.stringify(rep2.report) && rep1.cached && rep2.cached, 'report fetched twice is identical (stored, deterministic)');
   const shownOverall = (await vis('score-overall').innerText()).split('/')[0].trim();
   check(12, (await vis('score-card').getAttribute('data-status')) === rl.status && shownOverall === scoreText(rl.overall), `overall shown ${shownOverall} = report ${rl.overall}`);
+  // The breakdown lives in the collapsed "How this score was worked out" section (redesign 2026-12-11).
+  await vis('score-details').locator('summary').click();
   const comps = {};
   for (const key of Object.keys(rl.components)) {
     comps[key] = (await vis(`score-${key}`).locator('div').first().locator('span').last().innerText()).trim();

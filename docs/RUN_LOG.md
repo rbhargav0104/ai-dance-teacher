@@ -714,3 +714,19 @@ Commands and results:
 - Code untouched this session; CI on `build` re-run for the docs commit before fast-forwarding `main` (result below).
 
 Next: the build window ends today. Owner tests via the Codespaces badge in the README / docs/TESTING.md.
+
+## Session 22 — 2026-12-11 (owner-requested redesign + deploy; live conversation)
+
+Owner feedback: "not really happy … everything" (3D teacher, look, too technical, core experience); reference: Stanford
+EDGE (Tseng, Castellon, Liu, CVPR 2023). Mock-ups made on a design canvas; owner asked to build and deploy.
+
+Delivered (frontend only; backend, scoring and API unchanged):
+- New theme tokens + fonts (`app/globals.css`), recoloured skeleton overlay, restyled 3D teacher (`avatar-stage.tsx`),
+  new stage-dancer hero (`hero-figure.tsx`), sentence-case buttons, plain-language section card ("Part 1 of 2"),
+  "Video details", "How this score was worked out" and "Tracking details" collapsed sections.
+- e2e: `acceptance.cjs` opens the two collapsed sections before reading what is inside them.
+
+Commands and results (local, `scripts/start.sh` stack):
+- `npm run lint` OK · `npm run typecheck` OK · `npx vitest run` 131/131 passed.
+- `visual-qa.cjs` VISUAL QA OK · `teacher-mode.cjs` OK · `feedback.cjs` OK · `acceptance.cjs` ACCEPTANCE CHECK OK ·
+  `practice.cjs` OK · `navigation.cjs` OK · `learn-mode.cjs` (0 errors) · `progress.cjs` OK · `choose-dancer.cjs` OK.

@@ -205,7 +205,7 @@ function SamplePicker({ onAdded, disabled }: { onAdded: (p: Project) => void; di
                     setBusy(null);
                   }
                 }}
-                className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-lime px-5 font-display text-xs font-semibold uppercase tracking-[0.12em] text-studio disabled:opacity-50"
+                className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-lime px-5 font-display text-sm font-semibold text-studio disabled:opacity-50"
               >
                 {busy === s.id ? "Adding…" : "Use this sample"}
               </button>

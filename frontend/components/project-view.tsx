@@ -205,30 +205,8 @@ export function ProjectView() {
 
   const asideBody = (
     <>
-          {ref && (
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
-              <Fact label="Length" value={formatDuration(ref.duration)} />
-              <Fact label="Frame" value={`${ref.width}×${ref.height}`} />
-              <Fact label="Frame rate" value={`${ref.source_fps.toFixed(ref.source_fps % 1 ? 2 : 0)} fps`} />
-              <Fact label="File" value={ref.size_bytes ? formatBytes(ref.size_bytes) : "—"} />
-              <Fact label="Codec" value={ref.codec ?? "—"} />
-              <Fact label="Audio" value={ref.has_audio ? "yes" : "none"} />
-            </dl>
-          )}
-          {ref && ref.warnings.length > 0 && (
-            <ul className="space-y-2 text-sm text-amber">
-              {ref.warnings.map((w) => (
-                <li key={w} className="flex gap-2">
-                  <span aria-hidden>△</span>
-                  {warningLabel(w)}
-                </li>
-              ))}
-            </ul>
-          )}
-
           <AnalysisProgress project={p} />
           <AnalysisFailure project={p} />
-          {analyzed && <TrackingSummary project={p} />}
 
           {subject && !needsSubject && !busy && (
             <div className="rounded-2xl border border-line p-4" data-testid="subject-following">
@@ -245,7 +223,7 @@ export function ProjectView() {
                   type="button"
                   data-testid="follow-someone-else"
                   onClick={() => setShowPicker(true)}
-                  className="mt-3 inline-flex h-10 items-center rounded-full border border-line px-4 font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-ink transition hover:-translate-y-0.5 hover:border-lime/60"
+                  className="mt-3 inline-flex h-10 items-center rounded-full border border-line px-4 font-display text-[11px] font-semibold text-ink transition hover:-translate-y-0.5 hover:border-lime/60"
                 >
                   Follow someone else
                 </button>
@@ -269,24 +247,15 @@ export function ProjectView() {
               <Link
                 href={`/studio/projects/${p.id}/practice`}
                 data-testid="practice-full"
-                className="inline-flex h-12 w-full items-center justify-center rounded-full bg-lime px-6 font-display text-xs font-semibold uppercase tracking-[0.12em] text-studio transition hover:-translate-y-0.5"
+                className="inline-flex h-12 w-full items-center justify-center rounded-full bg-lime px-6 font-display text-sm font-semibold text-studio transition hover:-translate-y-0.5"
               >
-                Practise &amp; review attempts
+                I&apos;m ready — try it
               </Link>
-              <Link
-                href={`/studio/projects/${p.id}/debug`}
-                className="inline-flex h-12 w-full items-center justify-center rounded-full border border-line px-6 font-display text-xs font-semibold uppercase tracking-[0.12em] text-ink transition hover:-translate-y-0.5 hover:border-lime/60"
-              >
-                Open pose debugger
-              </Link>
-              <p className="text-sm text-muted">
-                Every joint, angle and confidence value measured from this video — the same data that drives the 3D avatar.
-              </p>
             </div>
           ) : busy || needsSubject ? null : p.status === "failed" && !canStart ? (
             <Link
               href="/studio"
-              className="inline-flex h-14 w-full items-center justify-center rounded-full border border-lime/60 px-6 font-display text-sm font-semibold uppercase tracking-[0.12em] text-lime transition hover:-translate-y-0.5"
+              className="inline-flex h-14 w-full items-center justify-center rounded-full border border-lime/60 px-6 font-display text-sm font-semibold text-lime transition hover:-translate-y-0.5"
             >
               Upload a different video
             </Link>
@@ -297,7 +266,7 @@ export function ProjectView() {
                 disabled={analysisOff || starting}
                 aria-describedby="analysis-note"
                 onClick={start}
-                className="inline-flex h-14 w-full items-center justify-center rounded-full bg-lime px-6 font-display text-sm font-semibold uppercase tracking-[0.12em] text-studio transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:bg-raised-2 disabled:text-muted"
+                className="inline-flex h-14 w-full items-center justify-center rounded-full bg-lime px-6 font-display text-sm font-semibold text-studio transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:bg-raised-2 disabled:text-muted"
               >
                 {starting ? "Starting…" : p.status === "failed" ? "Try analysis again" : "Analyze Choreography"}
               </button>
@@ -314,6 +283,46 @@ export function ProjectView() {
               Inspect what the tracker saw →
             </Link>
           )}
+
+          {/* Owner redesign 2026-12-11: technical facts stay one tap away instead of on the main screen. */}
+          <details className="group rounded-2xl border border-line" data-testid="video-details">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+              Video details
+              <span aria-hidden className="text-muted transition group-open:rotate-180">⌄</span>
+            </summary>
+            <div className="flex flex-col gap-4 border-t border-line px-4 py-4">
+          {ref && (
+              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+                <Fact label="Length" value={formatDuration(ref.duration)} />
+                <Fact label="Frame" value={`${ref.width}×${ref.height}`} />
+                <Fact label="Frame rate" value={`${ref.source_fps.toFixed(ref.source_fps % 1 ? 2 : 0)} fps`} />
+                <Fact label="File" value={ref.size_bytes ? formatBytes(ref.size_bytes) : "—"} />
+                <Fact label="Codec" value={ref.codec ?? "—"} />
+                <Fact label="Audio" value={ref.has_audio ? "yes" : "none"} />
+              </dl>
+            )}
+            {ref && ref.warnings.length > 0 && (
+              <ul className="space-y-2 text-sm text-amber">
+                {ref.warnings.map((w) => (
+                  <li key={w} className="flex gap-2">
+                    <span aria-hidden>△</span>
+                    {warningLabel(w)}
+                  </li>
+                ))}
+              </ul>
+            )}
+  
+              {analyzed && <TrackingSummary project={p} />}
+              {analyzed && (
+                <Link
+                  href={`/studio/projects/${p.id}/debug`}
+                  className="text-sm text-lime underline-offset-4 hover:underline"
+                >
+                  Open pose debugger
+                </Link>
+              )}
+            </div>
+          </details>
 
           <div className="mt-auto border-t border-line/70 pt-5">
             {confirmDelete ? (

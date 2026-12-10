@@ -29,11 +29,12 @@ const CAMERA_POS: Record<CameraView, THREE.Vector3> = {
 };
 
 const COLORS = {
-  body: "#e9ecdf",
-  lime: "#c1f86a",
-  ghost: "#8a917f",
-  floor: "#171a15",
-  bg: "#10120f",
+  body: "#efeaff",
+  shirt: "#ff7a59",
+  lime: "#ff9a80",
+  ghost: "#7d7792",
+  floor: "#15131d",
+  bg: "#0b0a10",
 };
 
 /** Debug snapshot of what was actually rendered (read by the Playwright avatar check). */
@@ -102,7 +103,7 @@ export function AvatarStage({
         >
           <color attach="background" args={[COLORS.bg]} />
           <fog attach="fog" args={[COLORS.bg, 6, 13]} />
-          <hemisphereLight args={["#f3f7e8", "#0c0e0b", 0.75]} />
+          <hemisphereLight args={["#f1ecff", "#0b0a10", 0.75]} />
           <directionalLight position={[2.5, 4.5, 3.5]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
           <directionalLight position={[-3, 2.5, -2]} intensity={0.55} color={COLORS.lime} />
           <Floor />
@@ -148,7 +149,7 @@ function Floor() {
       <mesh rotation-x={-Math.PI / 2} position-y={0.002} geometry={ring}>
         <meshBasicMaterial color={COLORS.lime} transparent opacity={0.55} />
       </mesh>
-      <gridHelper args={[6.4, 16, "#2a2f26", "#20241d"]} position-y={0.001} />
+      <gridHelper args={[6.4, 16, "#2b2838", "#1d1a27"]} position-y={0.001} />
     </group>
   );
 }
@@ -213,6 +214,27 @@ const JOINT_OF: Record<JointKey, { bone: BoneName; end: "start" | "end" }> = {
   ankleR: { bone: "shinR", end: "end" },
 };
 
+/** Joints are drawn as smooth, body-coloured spheres the size of the limb they join, so the
+ * figure reads as one body rather than a skeleton; feet are the accent "shoes". */
+const JOINT_RADIUS: Record<JointKey, number> = {
+  shoulderL: 0.058,
+  shoulderR: 0.058,
+  elbowL: 0.047,
+  elbowR: 0.047,
+  wristL: 0.05,
+  wristR: 0.05,
+  hipL: 0.075,
+  hipR: 0.075,
+  kneeL: 0.06,
+  kneeR: 0.06,
+  ankleL: 0.062,
+  ankleR: 0.062,
+};
+
+function jointColor(k: JointKey): string {
+  return k.startsWith("ankle") ? COLORS.shirt : COLORS.body;
+}
+
 const RADIUS: Record<BoneName, number> = {
   spine: 0.05,
   neck: 0.045,
@@ -252,7 +274,7 @@ function Mannequin({
 
   const geoms = useMemo(() => {
     const g = {} as Record<BoneName, THREE.CapsuleGeometry>;
-    for (const b of BONES) g[b.name] = new THREE.CapsuleGeometry(RADIUS[b.name], Math.max(0.01, rig.lengths[b.name] - RADIUS[b.name] * 2), 6, 14);
+    for (const b of BONES) g[b.name] = new THREE.CapsuleGeometry(RADIUS[b.name], Math.max(0.01, rig.lengths[b.name] - RADIUS[b.name] * 2), 10, 24);
     return g;
   }, [rig]);
   const torsoGeom = useMemo(() => {
@@ -262,13 +284,13 @@ function Mannequin({
   }, [rig]);
 
   const mats = useMemo(() => {
-    const body = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.05, transparent: true });
+    const body = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.02, transparent: true });
     const m = {} as Record<BoneName, THREE.MeshStandardMaterial>;
     for (const b of BONES) m[b.name] = body(COLORS.body);
     const joints = {} as Record<JointKey, THREE.MeshStandardMaterial>;
     for (const j of JOINT_KEYS)
-      joints[j] = new THREE.MeshStandardMaterial({ color: COLORS.lime, emissive: COLORS.lime, emissiveIntensity: 0.35, roughness: 0.3, transparent: true });
-    return { bones: m, joints, torso: body(COLORS.body), head: body(COLORS.body) };
+      joints[j] = body(jointColor(j));
+    return { bones: m, joints, torso: body(COLORS.shirt), head: body(COLORS.body) };
   }, []);
 
   useEffect(
@@ -326,8 +348,7 @@ function Mannequin({
       const state = b.state;
       const mat = mats.joints[key];
       mat.opacity = opacityFor(state, lost);
-      mat.color.set(state === "untracked" ? COLORS.ghost : COLORS.lime);
-      mat.emissiveIntensity = state === "measured" ? 0.35 : 0;
+      mat.color.set(state === "untracked" ? COLORS.ghost : jointColor(key));
     }
     const spine = pose.bones.spine;
     const spineDir = spine.dir;
@@ -350,7 +371,7 @@ function Mannequin({
       }
       const st = spine.state;
       mats.torso.opacity = opacityFor(st, lost);
-      mats.torso.color.set(st === "untracked" ? COLORS.ghost : COLORS.body);
+      mats.torso.color.set(st === "untracked" ? COLORS.ghost : COLORS.shirt);
     }
     if (head.current) {
       const neck = pose.bones.neck;
@@ -403,7 +424,7 @@ function Mannequin({
           }}
           material={mats.joints[k]}
         >
-          <sphereGeometry args={[k.startsWith("wrist") || k.startsWith("ankle") ? 0.045 : 0.055, 16, 12]} />
+          <sphereGeometry args={[JOINT_RADIUS[k], 24, 16]} />
         </mesh>
       ))}
     </group>

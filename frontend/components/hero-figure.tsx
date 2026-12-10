@@ -1,62 +1,41 @@
 /**
- * Illustrative line figure with motion arcs. Purely decorative: it is not pose output and
- * carries no scores. Real skeletons come from MediaPipe landmarks in the studio.
+ * Illustrative stage dancer (owner redesign 2026-12-11). Purely decorative: it is not pose
+ * output and carries no scores. Real movement comes from MediaPipe landmarks in the studio.
  */
 export function HeroFigure() {
   return (
     <svg viewBox="0 0 400 480" className="h-full w-full" aria-hidden focusable="false">
       <defs>
-        <radialGradient id="glow" cx="50%" cy="40%" r="60%">
-          <stop offset="0%" stopColor="var(--color-lime)" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="var(--color-lime)" stopOpacity="0" />
+        <radialGradient id="hero-spot" cx="50%" cy="42%" r="62%">
+          <stop offset="0%" stopColor="#3d2f6e" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#3d2f6e" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="trail" x1="0" x2="1">
-          <stop offset="0%" stopColor="var(--color-lime)" stopOpacity="0" />
-          <stop offset="100%" stopColor="var(--color-lime)" stopOpacity="0.9" />
+        <linearGradient id="hero-skin" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#f3eeff" />
+          <stop offset="100%" stopColor="#9483f0" />
+        </linearGradient>
+        <linearGradient id="hero-cloth" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ff8a6a" />
+          <stop offset="100%" stopColor="#e0472a" />
         </linearGradient>
       </defs>
-      <rect width="400" height="480" fill="url(#glow)" />
-      {/* floor line */}
-      <line x1="40" x2="360" y1="430" y2="430" stroke="var(--color-line)" strokeWidth="1" />
-      {/* movement arcs */}
-      <g fill="none" strokeLinecap="round">
-        <path d="M70 150 C 120 60, 230 50, 300 120" stroke="url(#trail)" strokeWidth="2.5" strokeDasharray="2 9" />
-        <path d="M120 330 C 160 400, 250 410, 300 360" stroke="url(#trail)" strokeWidth="2" strokeDasharray="2 9" opacity="0.7" />
-        <path d="M300 120 C 330 160, 335 200, 320 240" stroke="var(--color-track)" strokeWidth="1.5" opacity="0.45" />
-      </g>
+      <rect width="400" height="480" fill="url(#hero-spot)" />
+      <ellipse cx="200" cy="436" rx="104" ry="14" fill="#000" opacity="0.45" />
+      <ellipse cx="200" cy="436" rx="150" ry="22" fill="none" stroke="var(--color-lime)" strokeOpacity="0.4" strokeDasharray="3 7" />
       <g className="origin-center animate-drift">
-        <g stroke="var(--color-ink)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none">
-          {/* torso */}
-          <path d="M200 150 L 196 250" />
-          {/* shoulders and hips */}
-          <path d="M168 160 L 230 154" />
-          <path d="M178 252 L 214 248" />
-          {/* raised right arm */}
-          <path d="M230 154 L 268 118 L 300 120" />
-          {/* left arm out */}
-          <path d="M168 160 L 128 186 L 92 168" />
-          {/* legs: one planted, one extended */}
-          <path d="M178 252 L 162 330 L 150 420" />
-          <path d="M214 248 L 252 316 L 300 360" />
-        </g>
-        <g fill="var(--color-lime)">
-          {[
-            [200, 112, 15],
-            [168, 160, 6],
-            [230, 154, 6],
-            [268, 118, 6],
-            [300, 120, 7],
-            [128, 186, 6],
-            [92, 168, 7],
-            [178, 252, 6],
-            [214, 248, 6],
-            [162, 330, 6],
-            [150, 420, 7],
-            [252, 316, 6],
-            [300, 360, 7],
-          ].map(([cx, cy, r]) => (
-            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />
-          ))}
+        <g transform="translate(90 80) scale(1.1)" strokeLinecap="round" strokeLinejoin="round" fill="none">
+          {/* motion trail of the raised arm */}
+          <path d="M82 80 L52 86 L30 66" stroke="#c9beff" strokeWidth="16" opacity="0.14" />
+          <path d="M82 80 L54 64 L36 36" stroke="#c9beff" strokeWidth="16" opacity="0.26" />
+          <path d="M82 80 L56 50 L40 16" stroke="url(#hero-skin)" strokeWidth="17" />
+          <path d="M90 154 L80 222 L74 320" stroke="url(#hero-skin)" strokeWidth="21" />
+          <path d="M74 320 L58 323" stroke="#e0472a" strokeWidth="12" />
+          <path d="M110 154 L138 230 L150 318" stroke="url(#hero-skin)" strokeWidth="21" />
+          <path d="M150 318 L166 319" stroke="#e0472a" strokeWidth="12" />
+          <path d="M76 74 Q100 63 124 74 L118 152 Q100 163 82 152 Z" fill="url(#hero-cloth)" stroke="none" />
+          <path d="M118 80 L146 106 L170 88" stroke="url(#hero-skin)" strokeWidth="17" />
+          <path d="M100 56 L100 70" stroke="url(#hero-skin)" strokeWidth="13" />
+          <circle cx="100" cy="37" r="21" fill="url(#hero-skin)" stroke="none" />
         </g>
       </g>
     </svg>

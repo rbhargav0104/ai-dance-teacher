@@ -242,3 +242,9 @@ Append new entries at the bottom. Format: date — decision — reason.
 - 2026-12-03 — Pages kept by Next's cacheComponents are audited by a browser script that uses only in-app links and
   Back/Forward (`navigation.cjs`), because `page.goto` remounts everything and hides this class of bug. Transient
   notices are cleared when their page hides rather than on a timer.
+- 2026-12-11 — Owner redesign ("Stage", EDGE-inspired, design canvas approved by the owner): night-stage ground
+  #0b0a10, coral accent #ff7a59, lavender teacher #c9beff, Bricolage Grotesque + Inter. Token names (`lime`, `track`)
+  are kept as semantic accent/secondary so 200+ class usages need no churn. Technical facts (video metadata, tracking
+  stats, score breakdown, pose debugger link) move into collapsed sections; honesty notes (untracked parts, low
+  coverage, mirror comparison, tracking warnings) stay visible. The 3D teacher keeps the measured-only rig; it is
+  restyled (smooth body-coloured joints, coral shirt and shoes) — a realistic skinned character is still future work.

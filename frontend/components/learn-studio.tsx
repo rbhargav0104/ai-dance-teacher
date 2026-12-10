@@ -558,8 +558,8 @@ export function LearnStudio({
               </>
             ) : (
               <>
-                <p className="mr-auto font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-                  {sections.length} sections · {doneCount} done · boundaries are suggestions
+                <p className="mr-auto text-sm text-muted">
+                  {doneCount} of {sections.length} parts learned
                 </p>
                 <ToolButton onClick={startEditing}>Edit sections</ToolButton>
               </>
@@ -745,7 +745,7 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
       type="button"
       aria-pressed={on}
       onClick={() => set(!on)}
-      className={`rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.1em] transition ${on ? "border-lime/70 bg-lime/10 text-lime" : "border-line text-muted hover:text-ink"}`}
+      className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${on ? "border-lime/70 bg-lime/10 text-lime" : "border-line text-muted hover:text-ink"}`}
     >
       {label}
     </button>
@@ -895,7 +895,7 @@ function Timeline({
               className="absolute inset-y-0 z-10 -ml-3 flex w-6 cursor-ew-resize items-center justify-center"
               style={{ left: pct(s.end) }}
             >
-              <span className={`h-full w-1.5 rounded-full ${drag === i ? "bg-ink" : "bg-lime"} shadow-[0_0_0_3px_rgb(16_18_15)]`} />
+              <span className={`h-full w-1.5 rounded-full ${drag === i ? "bg-ink" : "bg-lime"} shadow-[0_0_0_3px_rgb(11_10_16)]`} />
             </span>
           ))}
 
@@ -941,39 +941,28 @@ function SectionCard({
   return (
     <section className="relative overflow-hidden rounded-3xl border border-line bg-raised/70 p-6" aria-labelledby="section-title">
       <span className="absolute inset-y-0 left-0 w-1 bg-lime" aria-hidden />
-      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-        Section {String(n).padStart(2, "0")} of {String(total).padStart(2, "0")} · {formatClock(section.start)}–{formatClock(section.end)}
+      <p className="text-sm text-muted">
+        Part {n} of {total} · {formatClock(section.start)}–{formatClock(section.end)}
       </p>
       <h2 id="section-title" className="mt-2 font-display text-2xl font-semibold">
         {section.title}
       </h2>
 
       <div className="mt-5">
-        <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-amber">
-          <span className="rounded-full border border-amber/50 px-2 py-0.5">Experimental</span>
-          {mirror ? "mirror view" : "direct view"}
-        </p>
-        <p className="mt-3 text-lg leading-snug text-ink" data-testid="section-instruction">
+        <p className="text-lg leading-snug text-ink" data-testid="section-instruction">
           {instruction ?? "No instruction for this section."}
         </p>
-        <p className="mt-2 text-xs leading-relaxed text-muted">
-          Worded from measured angles and positions only. The video is the source of truth.
+        <p className="mt-2 text-xs leading-relaxed text-muted" title="Worded from measured angles and positions only. The video is the source of truth.">
+          {mirror ? "Mirrored, so you can follow along like a mirror." : "As the dancer sees it (not mirrored)."} Tips come from what was measured in the video.
         </p>
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
-        <div>
-          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Tracked frames</dt>
-          <dd className={`mt-1 font-mono ${coverage < 0.55 ? "text-amber" : "text-ink"}`}>{Math.round(coverage * 100)}%</dd>
-        </div>
-        <div>
-          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Boundaries</dt>
-          <dd className="mt-1 font-mono text-ink">{section.boundary_source === "manual" ? "edited" : "suggested"}</dd>
-        </div>
-      </dl>
+      {coverage < 0.55 && (
+        <p className="mt-4 text-xs text-amber">The dancer is hard to see in this part ({Math.round(coverage * 100)}% tracked) — watch the video too.</p>
+      )}
       {section.untracked.length > 0 && (
         <p className="mt-4 text-xs text-muted">
-          Not tracked here, so not described: <span className="text-amber">{section.untracked.join(", ")}</span>.
+          Not visible in this video, so no tips about: <span className="text-amber">{section.untracked.join(", ")}</span>.
         </p>
       )}
 
@@ -982,7 +971,7 @@ function SectionCard({
           type="button"
           onClick={onComplete}
           aria-pressed={section.completed}
-          className={`inline-flex h-12 w-full items-center justify-center rounded-full px-6 font-display text-xs font-semibold uppercase tracking-[0.12em] transition hover:-translate-y-0.5 ${
+          className={`inline-flex h-12 w-full items-center justify-center rounded-full px-6 font-display text-sm font-semibold transition hover:-translate-y-0.5 ${
             section.completed ? "border border-lime/60 text-lime" : "bg-lime text-studio"
           }`}
         >
@@ -991,7 +980,7 @@ function SectionCard({
         <Link
           href={practiceHref}
           data-testid="practice-section"
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-lime/60 px-6 font-display text-xs font-semibold uppercase tracking-[0.12em] text-lime transition hover:-translate-y-0.5"
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-lime/60 px-6 font-display text-sm font-semibold text-lime transition hover:-translate-y-0.5"
         >
           <span aria-hidden className="size-2 rounded-full bg-danger" />
           Practise this section

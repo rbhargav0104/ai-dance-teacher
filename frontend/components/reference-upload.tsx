@@ -242,7 +242,7 @@ export function ReferenceUpload({
                   type="button"
                   onClick={submit}
                   disabled={busy || !!disabledReason || !!durationProblem}
-                  className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-lime px-6 font-display text-sm font-semibold uppercase tracking-[0.1em] text-studio transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-lime px-6 font-display text-sm font-semibold text-studio transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {busy ? "Uploading…" : phase.kind === "error" && phase.retryable ? "Retry upload" : "Upload to studio"}
                 </button>

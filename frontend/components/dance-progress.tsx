@@ -184,7 +184,7 @@ export function ProjectProgressPanel({ projectId, refreshKey }: { projectId: str
           <Link
             href={practiceHref(p.project_id, p.practice_next)}
             data-testid="progress-practice-next"
-            className="inline-flex min-h-11 items-center rounded-full border border-lime/60 px-5 py-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-lime transition hover:-translate-y-0.5"
+            className="inline-flex min-h-11 items-center rounded-full border border-lime/60 px-5 py-2.5 font-display text-[11px] font-semibold text-lime transition hover:-translate-y-0.5"
           >
             {practiceNextLabel(p.practice_next)}
           </Link>

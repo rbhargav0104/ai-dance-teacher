@@ -40,14 +40,14 @@ export default function Landing() {
           <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
               href="/studio"
-              className="group inline-flex h-14 items-center justify-center gap-3 rounded-full bg-lime px-8 font-display text-sm font-semibold uppercase tracking-[0.12em] text-studio transition hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_var(--color-lime)]"
+              className="group inline-flex h-14 items-center justify-center gap-3 rounded-full bg-lime px-8 font-display text-sm font-semibold text-studio transition hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_var(--color-lime)]"
             >
               Learn a Dance
               <span aria-hidden className="transition group-hover:translate-x-1">→</span>
             </Link>
             <Link
               href="/studio?demo=1"
-              className="inline-flex h-14 items-center justify-center rounded-full border border-line px-8 font-display text-sm font-semibold uppercase tracking-[0.12em] text-ink transition hover:border-lime"
+              className="inline-flex h-14 items-center justify-center rounded-full border border-line px-8 font-display text-sm font-semibold text-ink transition hover:border-lime"
             >
               Try Demo
             </Link>

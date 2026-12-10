@@ -65,7 +65,7 @@ export function SubjectPicker({
       className={
         compact
           ? "rounded-2xl border border-line bg-raised/40 p-4"
-          : "rounded-3xl border border-lime/25 bg-[radial-gradient(120%_80%_at_0%_0%,rgba(193,248,106,0.08),transparent_60%)] p-4 sm:p-6"
+          : "rounded-3xl border border-lime/25 bg-[radial-gradient(120%_80%_at_0%_0%,rgba(255,122,89,0.08),transparent_60%)] p-4 sm:p-6"
       }
     >
       <div className="flex items-start justify-between gap-3">
@@ -125,7 +125,7 @@ export function SubjectPicker({
               onMouseLeave={() => setHover(null)}
               className={`absolute rounded-xl border-2 transition-[border-color,box-shadow,background-color] duration-200 motion-reduce:transition-none ${
                 active
-                  ? "border-lime bg-lime/10 shadow-[0_0_0_4px_rgba(193,248,106,0.25)]"
+                  ? "border-lime bg-lime/10 shadow-[0_0_0_4px_rgba(255,122,89,0.25)]"
                   : "border-white/70 bg-transparent hover:border-lime"
               }`}
               style={{ left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, height: `${(y1 - y0) * 100}%` }}

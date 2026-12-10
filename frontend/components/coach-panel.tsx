@@ -90,7 +90,7 @@ export function CoachPanel({
           data-testid="practice-next"
           data-section={next?.segment_id ?? ""}
           data-reason={next?.reason ?? ""}
-          className="inline-flex min-h-12 items-center gap-2 rounded-full bg-lime px-6 py-3 font-display text-xs font-semibold uppercase tracking-[0.12em] text-studio shadow-[0_0_40px_-12px_var(--color-lime)] transition hover:-translate-y-0.5"
+          className="inline-flex min-h-12 items-center gap-2 rounded-full bg-lime px-6 py-3 font-display text-sm font-semibold text-studio shadow-[0_0_40px_-12px_var(--color-lime)] transition hover:-translate-y-0.5"
         >
           {practiceNextLabel(next)} <span aria-hidden>→</span>
         </Link>

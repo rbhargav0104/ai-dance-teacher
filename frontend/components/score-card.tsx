@@ -89,9 +89,9 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
       data-status={r.status}
       aria-labelledby="score-heading"
     >
-      <div className="grid gap-0 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid gap-0">
         {/* Overall */}
-        <div className="relative flex flex-col justify-between gap-4 border-b border-line p-6 lg:border-b-0 lg:border-r">
+        <div className="relative flex flex-col justify-between gap-4 p-6">
           <span className={`absolute inset-x-0 top-0 h-1 ${numbers ? TONE_BAR[tone] : "bg-amber"}`} aria-hidden />
           <div>
             <h2 id="score-heading" className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
@@ -113,45 +113,6 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
               </p>
             )}
           </div>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs" data-testid="score-coverage">
-            <Cov label="Moments compared" value={`${r.coverage.compared_frames}/${r.coverage.reference_frames}`} />
-            <Cov label="Joints visible" value={pctText(r.coverage.visible_joint_coverage)} />
-            <Cov label="You tracked" value={pctText(r.coverage.learner_tracking)} />
-            <Cov label="Reference tracked" value={pctText(r.coverage.reference_tracking)} />
-            <Cov label="Confidence" value={pctText(r.coverage.confidence)} />
-            <Cov label="Version" value={r.version} />
-          </dl>
-        </div>
-
-        {/* Components */}
-        <div className="p-6">
-          <ul className="space-y-4" data-testid="score-components">
-            {COMPONENTS.map((c) => {
-              const v = numbers ? r.components[c.key] : null;
-              const t = scoreTone(v);
-              const ev = evidenceText(r, c.key);
-              return (
-                <li key={c.key} data-testid={`score-${c.key}`}>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="font-display text-sm font-semibold text-ink" title={c.blurb}>
-                      {c.label}
-                    </p>
-                    <p className="flex items-baseline gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">{weightText(r, c.key)}</span>
-                      <span className={`font-display text-lg font-semibold ${v == null ? "text-muted" : TONE_TEXT[t]}`}>{scoreText(v)}</span>
-                    </p>
-                  </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
-                    <div
-                      className={`h-full rounded-full ${v == null ? "bg-transparent" : TONE_BAR[t]} motion-safe:transition-[width] motion-safe:duration-700`}
-                      style={{ width: `${v == null ? 0 : Math.max(2, Math.min(100, v))}%` }}
-                    />
-                  </div>
-                  {ev && <p className="mt-1 text-xs text-muted">{ev}</p>}
-                </li>
-              );
-            })}
-          </ul>
         </div>
       </div>
 
@@ -159,7 +120,7 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
         <div className={`grid grid-cols-1 gap-4 border-t border-line p-6 ${showSections ? "md:grid-cols-2" : ""}`}>
           {showSections && (
             <div className="min-w-0" data-testid="score-sections">
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">By section · measured</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">By part</p>
               <ul className="mt-2 space-y-1.5 text-sm">
                 {(r.sections ?? []).map((s) => (
                   <li key={s.id ?? s.start} className="flex items-baseline justify-between gap-3">
@@ -182,7 +143,7 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
             </div>
           )}
           <div className="min-w-0" data-testid="score-moments">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">Moments to replay · measured</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">Moments to watch again</p>
             <ul className="mt-2 space-y-1.5 text-sm">
               {worst.map((m) => (
                 <li key={`w${m.ref_t}`}>
@@ -203,20 +164,64 @@ export function ScoreCard({ load, onSeek }: { load: ReportLoad; onSeek: (learner
         </div>
       )}
 
-      <div className="border-t border-line px-6 py-4 text-xs text-muted">
-        {warnings.length > 0 && (
-          <ul className="mb-2 space-y-1 text-amber" data-testid="score-warnings">
-            {warnings.map((w) => (
-              <li key={w}>· {w}</li>
-            ))}
-          </ul>
-        )}
-        <p>
-          Computed from your measured landmarks, angles and timing against the reference ({r.version}, alignment {r.alignment_version ?? "—"}). The
-          weights (pose 30 · timing 25 · sequence 20 · angles 15 · rhythm 10) are product defaults, not a validated grading scale. Tracking
-          confidence is shown separately and is not part of the score.
-        </p>
-      </div>
+      {warnings.length > 0 && (
+        <ul className="space-y-1 border-t border-line px-6 py-4 text-xs text-amber" data-testid="score-warnings">
+          {warnings.map((w) => (
+            <li key={w}>· {w}</li>
+          ))}
+        </ul>
+      )}
+      {/* Owner redesign 2026-12-11: the breakdown stays one tap away instead of on the main screen. */}
+      <details className="group border-t border-line" data-testid="score-details">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-6 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+          How this score was worked out
+          <span aria-hidden className="text-muted transition group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="flex flex-col gap-6 px-6 pb-6">
+          <ul className="space-y-4" data-testid="score-components">
+                {COMPONENTS.map((c) => {
+                  const v = numbers ? r.components[c.key] : null;
+                  const t = scoreTone(v);
+                  const ev = evidenceText(r, c.key);
+                  return (
+                    <li key={c.key} data-testid={`score-${c.key}`}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="font-display text-sm font-semibold text-ink" title={c.blurb}>
+                          {c.label}
+                        </p>
+                        <p className="flex items-baseline gap-2">
+                          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">{weightText(r, c.key)}</span>
+                          <span className={`font-display text-lg font-semibold ${v == null ? "text-muted" : TONE_TEXT[t]}`}>{scoreText(v)}</span>
+                        </p>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
+                        <div
+                          className={`h-full rounded-full ${v == null ? "bg-transparent" : TONE_BAR[t]} motion-safe:transition-[width] motion-safe:duration-700`}
+                          style={{ width: `${v == null ? 0 : Math.max(2, Math.min(100, v))}%` }}
+                        />
+                      </div>
+                      {ev && <p className="mt-1 text-xs text-muted">{ev}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs" data-testid="score-coverage">
+                <Cov label="Moments compared" value={`${r.coverage.compared_frames}/${r.coverage.reference_frames}`} />
+                <Cov label="Joints visible" value={pctText(r.coverage.visible_joint_coverage)} />
+                <Cov label="You tracked" value={pctText(r.coverage.learner_tracking)} />
+                <Cov label="Reference tracked" value={pctText(r.coverage.reference_tracking)} />
+                <Cov label="Confidence" value={pctText(r.coverage.confidence)} />
+                <Cov label="Version" value={r.version} />
+              </dl>
+          <div className="text-xs text-muted">
+            <p>
+              Computed from your measured landmarks, angles and timing against the reference ({r.version}, alignment {r.alignment_version ?? "—"}). The
+              weights (pose 30 · timing 25 · sequence 20 · angles 15 · rhythm 10) are product defaults, not a validated grading scale. Tracking
+              confidence is shown separately and is not part of the score.
+            </p>
+          </div>
+        </div>
+      </details>
     </section>
   );
 }

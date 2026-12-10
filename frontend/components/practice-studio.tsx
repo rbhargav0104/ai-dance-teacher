@@ -252,7 +252,7 @@ export function PracticeStudio() {
                 aria-selected={mode === m}
                 data-testid={`mode-${m}`}
                 onClick={() => setMode(m)}
-                className={`rounded-full px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
+                className={`rounded-full px-4 py-2 font-display text-[11px] font-semibold transition ${
                   mode === m ? "bg-lime text-studio" : "text-muted hover:text-ink"
                 }`}
               >
@@ -424,7 +424,7 @@ function ReferenceGuide({
         data-testid="reference-guide"
         className={`absolute inset-0 h-full w-full object-contain ${mirror ? "-scale-x-100" : ""}`}
       />
-      <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-lime">
+      <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[9px] text-lime">
         Reference
       </span>
     </div>
@@ -480,7 +480,7 @@ function AttemptFilePicker({
           <label className="flex aspect-video cursor-pointer flex-col items-center justify-center gap-3 p-6 text-center focus-within:ring-2 focus-within:ring-lime">
             <span className="font-display text-lg font-semibold">Choose a video of your attempt</span>
             <span className="text-sm text-muted">MP4, MOV or WebM · up to {formatClock(maxDuration)} · one dancer, whole body in frame</span>
-            <span className="rounded-full bg-lime px-5 py-2.5 font-display text-xs font-semibold uppercase tracking-[0.12em] text-studio">Browse files</span>
+            <span className="rounded-full bg-lime px-5 py-2.5 font-display text-sm font-semibold text-studio">Browse files</span>
             <input
               type="file"
               accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
@@ -515,7 +515,7 @@ function AttemptFilePicker({
               disabled={busy}
               data-testid="submit-file"
               onClick={() => onSubmit(file, mirrored)}
-              className="inline-flex h-12 items-center justify-center rounded-full bg-lime px-6 font-display text-xs font-semibold uppercase tracking-[0.12em] text-studio transition enabled:hover:-translate-y-0.5 disabled:opacity-60"
+              className="inline-flex h-12 items-center justify-center rounded-full bg-lime px-6 font-display text-sm font-semibold text-studio transition enabled:hover:-translate-y-0.5 disabled:opacity-60"
             >
               {busy ? "Uploading…" : "Upload attempt"}
             </button>
@@ -526,7 +526,7 @@ function AttemptFilePicker({
                 setFile(null);
                 setUrl(null);
               }}
-              className="inline-flex h-12 items-center justify-center rounded-full border border-line px-6 font-display text-xs font-semibold uppercase tracking-[0.12em] text-ink disabled:opacity-50"
+              className="inline-flex h-12 items-center justify-center rounded-full border border-line px-6 font-display text-sm font-semibold text-ink disabled:opacity-50"
             >
               Choose another
             </button>

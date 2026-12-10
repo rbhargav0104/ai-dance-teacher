@@ -177,7 +177,7 @@ export function AttemptReview() {
           <p className="mt-2 text-ink">{a.error_message ?? "Analysis failed."}</p>
           {FAILURE_HELP[a.error_code ?? ""] && <p className="mt-2 text-sm text-muted">{FAILURE_HELP[a.error_code ?? ""]}</p>}
           <div className="mt-4 flex flex-wrap gap-3">
-            <Link href={practiceHref} className="inline-flex h-11 items-center rounded-full bg-lime px-5 font-display text-xs font-semibold uppercase tracking-[0.12em] text-studio">
+            <Link href={practiceHref} className="inline-flex h-11 items-center rounded-full bg-lime px-5 font-display text-sm font-semibold text-studio">
               Record again
             </Link>
             {a.latest_job?.retryable && (
@@ -210,7 +210,7 @@ export function AttemptReview() {
                 type="button"
                 data-testid="follow-someone-else"
                 onClick={() => setShowPicker(true)}
-                className="inline-flex h-10 items-center rounded-full border border-line px-4 font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-ink transition hover:-translate-y-0.5 hover:border-lime/60"
+                className="inline-flex h-10 items-center rounded-full border border-line px-4 font-display text-[11px] font-semibold text-ink transition hover:-translate-y-0.5 hover:border-lime/60"
               >
                 Follow someone else
               </button>
@@ -226,10 +226,10 @@ export function AttemptReview() {
       )}
 
       <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line/70 pt-6">
-        <Link href={practiceHref} className="inline-flex h-11 items-center rounded-full border border-lime/60 px-5 font-display text-xs font-semibold uppercase tracking-[0.12em] text-lime transition hover:-translate-y-0.5" data-testid="record-again">
+        <Link href={practiceHref} className="inline-flex h-11 items-center rounded-full border border-lime/60 px-5 font-display text-sm font-semibold text-lime transition hover:-translate-y-0.5" data-testid="record-again">
           Record another attempt
         </Link>
-        <Link href={`/studio/projects/${a.project_id}`} className="inline-flex h-11 items-center rounded-full border border-line px-5 font-display text-xs font-semibold uppercase tracking-[0.12em] text-ink hover:border-lime/60">
+        <Link href={`/studio/projects/${a.project_id}`} className="inline-flex h-11 items-center rounded-full border border-line px-5 font-display text-sm font-semibold text-ink hover:border-lime/60">
           Back to learning
         </Link>
         <span className="ml-auto">
@@ -283,7 +283,7 @@ function RetryButton({ id, onDone, setNotice, label }: { id: string; onDone: () 
           setStarting(false);
         }
       }}
-      className="mt-4 inline-flex h-11 items-center rounded-full border border-line px-5 font-display text-xs font-semibold uppercase tracking-[0.12em] text-ink hover:border-lime/60 disabled:opacity-60"
+      className="mt-4 inline-flex h-11 items-center rounded-full border border-line px-5 font-display text-sm font-semibold text-ink hover:border-lime/60 disabled:opacity-60"
     >
       {starting ? "Starting…" : label}
     </button>
@@ -627,25 +627,31 @@ function SideBySide({ attempt }: { attempt: PracticeSession }) {
 
       <AlignmentSummary attemptId={attempt.id} alignment={alignment} note={alignNote} />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <dl className="grid grid-cols-3 gap-px self-start overflow-hidden rounded-2xl border border-line bg-line" data-testid="attempt-tracking">
-          <Stat label="Body tracked" value={percent(attempt.tracking_coverage)} hint="Share of frames where your shoulders and hips were clearly visible. Not a dance score." />
-          <Stat label="Frames" value={q ? `${q.valid_frames}/${q.analyzed_frames}` : "—"} hint="Valid / analysed frames (12 per second)." />
-          <Stat label="Joint confidence" value={percent(q?.measured_joint_confidence ?? q?.mean_confidence)} hint="How sure the tracker is about the joints it could see. Not a dance score." />
-        </dl>
-        <div className="rounded-2xl border border-line p-4 text-sm">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">Tracking notes</p>
-          {warnings.length ? (
-            <ul className="mt-2 space-y-1.5 text-amber">
-              {warnings.map((w) => (
-                <li key={w}>· {PRACTICE_WARNINGS[w]}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-muted">Clean tracking — nothing to flag.</p>
-          )}
+      {warnings.length > 0 && (
+        <div className="mt-6 rounded-2xl border border-amber/40 bg-amber/5 p-4 text-sm" data-testid="attempt-tracking-notes">
+          <p className="font-medium text-amber">To get better feedback next time</p>
+          <ul className="mt-2 space-y-1.5 text-amber">
+            {warnings.map((w) => (
+              <li key={w}>· {PRACTICE_WARNINGS[w]}</li>
+            ))}
+          </ul>
         </div>
-      </div>
+      )}
+
+      {/* Owner redesign 2026-12-11: tracking statistics stay one tap away instead of on the main screen. */}
+      <details className="group mt-4 rounded-2xl border border-line">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+          Tracking details
+          <span aria-hidden className="text-muted transition group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="border-t border-line p-4">
+          <dl className="grid grid-cols-3 gap-px self-start overflow-hidden rounded-2xl border border-line bg-line" data-testid="attempt-tracking">
+            <Stat label="Body tracked" value={percent(attempt.tracking_coverage)} hint="Share of frames where your shoulders and hips were clearly visible. Not a dance score." />
+            <Stat label="Frames" value={q ? `${q.valid_frames}/${q.analyzed_frames}` : "—"} hint="Valid / analysed frames (12 per second)." />
+            <Stat label="Joint confidence" value={percent(q?.measured_joint_confidence ?? q?.mean_confidence)} hint="How sure the tracker is about the joints it could see. Not a dance score." />
+          </dl>
+        </div>
+      </details>
     </div>
   );
 }

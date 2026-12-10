@@ -5,8 +5,8 @@ import { type RefObject, useEffect, useRef } from "react";
 import { containRect, frameAt, jointState, toScreen } from "@/lib/pose";
 import type { PoseFrame, PosesResponse } from "@/lib/types";
 
-const LIME = "#c1f86a";
-const TRACK = "#9bea35";
+const LIME = "#c9beff"; // skeleton: the teacher lavender
+const TRACK = "#ff7a59"; // joints: the accent coral
 const TRAIL_JOINTS = [15, 16, 27, 28]; // wrists + ankles leave a short movement trail
 
 export interface OverlayOptions {
@@ -93,7 +93,7 @@ export function SkeletonOverlay({
             else ctx.moveTo(x, y);
             started = true;
           }
-          ctx.strokeStyle = "rgba(193, 248, 106, 0.28)";
+          ctx.strokeStyle = "rgba(201, 190, 255, 0.28)";
           ctx.lineWidth = 6;
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
@@ -112,7 +112,7 @@ export function SkeletonOverlay({
         const bridged = sa === "bridged" || sb === "bridged";
         const judged = !bridged && opts.boneColor ? opts.boneColor(a, b, t) : null;
         ctx.setLineDash(bridged ? [4, 5] : []);
-        ctx.strokeStyle = judged ?? (bridged ? "rgba(193, 248, 106, 0.4)" : frame.valid ? LIME : "rgba(245, 184, 75, 0.85)");
+        ctx.strokeStyle = judged ?? (bridged ? "rgba(201, 190, 255, 0.4)" : frame.valid ? LIME : "rgba(245, 184, 75, 0.85)");
         ctx.lineWidth = judged ? 4.5 : 3;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
@@ -130,13 +130,13 @@ export function SkeletonOverlay({
         const hi = opts.highlight === j;
         ctx.beginPath();
         ctx.arc(x, y, hi ? 7 : j < 11 ? 2.5 : 4, 0, Math.PI * 2);
-        ctx.fillStyle = s === "bridged" ? "rgba(16, 18, 15, 0.7)" : hi ? "#ffffff" : TRACK;
+        ctx.fillStyle = s === "bridged" ? "rgba(11, 10, 16, 0.7)" : hi ? "#ffffff" : TRACK;
         ctx.fill();
-        ctx.strokeStyle = "#10120f";
+        ctx.strokeStyle = "#0b0a10";
         ctx.lineWidth = 1.5;
         ctx.stroke();
         if (opts.showIds && (j >= 11 || j === 0)) {
-          ctx.fillStyle = "rgba(16, 18, 15, 0.8)";
+          ctx.fillStyle = "rgba(11, 10, 16, 0.8)";
           ctx.fillRect(x + 6, y - 7, j > 9 ? 17 : 11, 13);
           ctx.fillStyle = LIME;
           ctx.fillText(String(j), x + 8, y + 3);
