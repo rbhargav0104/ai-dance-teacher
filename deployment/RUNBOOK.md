@@ -1,4 +1,20 @@
-# Deployment runbook (prepared, not deployed)
+# Deployment runbook
+
+## Live test deployment (Render free, 2026-12-11)
+
+- Web: https://ai-dance-teacher.onrender.com (service `ai-dance-teacher`, `frontend/Dockerfile`, context `frontend/`,
+  `API_INTERNAL_URL=https://ai-dance-teacher-api.onrender.com` so the browser stays same-origin via `/api/*`).
+- API + in-process worker: https://ai-dance-teacher-api.onrender.com (service `ai-dance-teacher-api`,
+  `backend/Dockerfile`, context repo root; `APP_ENV=development`, `AUTH_MODE=local`, `STORAGE_PROVIDER=local`,
+  `WORKER_MODE=thread`, SQLite; `SECRET_KEY`/`OPS_TOKEN` random, set in the Render dashboard only).
+- Region Singapore, free plan, both auto-deploy from `main` (so only green commits reach it).
+- Free-plan limits, by design: services sleep after ~15 min idle (first visit ~1 min); no persistent disk, so
+  uploaded dances/attempts last until the API sleeps or redeploys (the built-in samples are always there); 512 MB RAM
+  (measured peak for analysis + API: ~260 MB). Private per-browser sessions, no email sign-in.
+- Owner choice: free only (Railway trial expired; Supabase not connected). The full production setup below remains
+  the path for durable data and real sign-in.
+
+# Production runbook (prepared, not deployed)
 
 Target: **Vercel** (web) + **Railway** (API + worker, one Docker image) + **Supabase** (Postgres, Auth,
 private Storage). Nothing here has been deployed: the owner supplies no accounts (IMPLEMENTATION_PLAN.md).

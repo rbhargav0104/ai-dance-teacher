@@ -4,7 +4,10 @@ _Last updated: 2026-12-11 (session 22 — owner-requested "Stage" redesign, EDGE
 
 **2026-12-11 redesign:** new look (night stage, coral + lavender), friendlier wording, technical numbers moved into
 collapsed "details" sections, restyled 3D teacher. Not changed: analysis, scoring, feedback rules, API. Still planned
-from the owner's feedback: a realistic skinned 3D character, live tips while practising, a public deployment.
+from the owner's feedback: a realistic skinned 3D character, live tips while practising.
+
+**Live test site (free):** https://ai-dance-teacher.onrender.com — sleeps when idle (first visit ~1 min); uploads
+are kept only until it sleeps; samples always there. See deployment/RUNBOOK.md.
 
 ## Handover summary (end of the 10-day build, 2026-12-04)
 

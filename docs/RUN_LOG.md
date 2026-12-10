@@ -730,3 +730,8 @@ Commands and results (local, `scripts/start.sh` stack):
 - `npm run lint` OK · `npm run typecheck` OK · `npx vitest run` 131/131 passed.
 - `visual-qa.cjs` VISUAL QA OK · `teacher-mode.cjs` OK · `feedback.cjs` OK · `acceptance.cjs` ACCEPTANCE CHECK OK ·
   `practice.cjs` OK · `navigation.cjs` OK · `learn-mode.cjs` (0 errors) · `progress.cjs` OK · `choose-dancer.cjs` OK.
+- Deployed (Render free, Singapore): https://ai-dance-teacher.onrender.com (web) → /api proxied to
+  https://ai-dance-teacher-api.onrender.com. Both deploys live in ~2.5 min. Verified from outside: `/api/health` through
+  the web proxy = ready (model verified, runtime self-test passed, worker running); landing page renders the new
+  headline and buttons. Not verified live: a full upload → analysis → score run in a browser (this workspace's
+  network cannot open onrender.com; WebFetch is GET-only).

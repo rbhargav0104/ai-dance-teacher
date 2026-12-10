@@ -248,3 +248,7 @@ Append new entries at the bottom. Format: date — decision — reason.
   stats, score breakdown, pose debugger link) move into collapsed sections; honesty notes (untracked parts, low
   coverage, mirror comparison, tracking warnings) stay visible. The 3D teacher keeps the measured-only rig; it is
   restyled (smooth body-coloured joints, coral shirt and shoes) — a realistic skinned character is still future work.
+- 2026-12-11 — Public test deployment on Render's free plan (owner: "I need something free", "Use Render"):
+  web + API as two free Docker services, the API in development mode with local sessions, local storage, SQLite and
+  the in-process worker. Data is ephemeral (no free disk) — accepted for testing because it is consistent (DB and
+  media vanish together) and the samples ship in the image. `APP_ENV=production` stays reserved for the Supabase setup.
